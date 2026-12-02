@@ -2,6 +2,14 @@ import test from "node:test";
 import { run } from "./helpers/lua-runtime.mjs";
 import { boostSetup } from "./helpers/bot-boosts.mjs";
 
+test("boost assembly uses the engine Crouching method and waits for the support's observed crouch", () => run(boostSetup + `
+    assert(support.Ducking==nil and type(support.Crouching)=="function")
+    savePoint(); assert(start())
+    manager:Control(climber,now); assert(manager:Sessions()[1].Phase=="assemble")
+    support.ducking=true
+    manager:Control(climber,now); assert(manager:Sessions()[1].Phase=="mount")
+`));
+
 test("cooperative boosts require observed support contact, a real launch and grounded destination arrival", () => run(boostSetup + `
     savePoint(); assert(start()); assert(manager:Sessions()[1].Phase=="assemble")
     jumpFromSupport(); assert(manager.Store:Results()[1].Successes==0)

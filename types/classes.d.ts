@@ -54,7 +54,7 @@ interface ZPExtraItem {
     Type?: 0 | 1;
     Order: number;
     BuySounds?: string[];
-    OnBuy?(this: ZPExtraItem, ply: ZPServerPlayer): void;
+    OnBuy?(this: ZPExtraItem, ply: ZPServerPlayer): boolean | void;
     CanBuy(this: ZPExtraItem, ply: ZPServerPlayer): boolean;
     ShouldBeEnabled(this: ZPExtraItem): boolean;
     RemoveFunction?: (this: void) => void;

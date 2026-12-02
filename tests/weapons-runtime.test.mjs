@@ -21,15 +21,19 @@ function isangle(value) return type(value)=="table" and value.isang==true end
 function istable(value) return type(value)=="table" end
 IsValid=function(value) return type(value)=="table" and not value.removed end
 timer.Remove=function(name) timers[name]=nil end
+local deferred={}
+timer.Simple=function(_,callback) deferred[#deferred+1]=callback end
 local vm={SequenceDuration=function() return 1 end,GetPlaybackRate=function() return 1 end,
     GetBoneCount=function() return 0 end,ManipulateBoneScale=function() end,ManipulateBoneAngles=function() end,
     ManipulateBonePosition=function() end,SetColor=function() end,SetMaterial=function() end}
-local owner={GetViewModel=function() return vm end,SetAnimation=function() end,StripWeapon=function(self,id) self.stripped=id end,
-    GetAmmoCount=function() return 10 end,GetAimVector=function() return Vector(1,0,0) end,EyePos=function() return Vector(100,0,0) end}
-local weaponMeta={EntIndex=function() return 1 end,SetHoldType=function() end,SendWeaponAnim=function() end,CanPrimaryAttack=function() return true end,
-    GetOwner=function(self) return self.Owner end,GetClass=function() return "grenade_thrower" end,Clip1=function() return 1 end,
-    TakePrimaryAmmo=function(self,amount) self.consumed=(self.consumed or 0)+amount end,SetNextPrimaryFire=function() end,DefaultReload=function() end}
-local function newWeapon() SWEP=setmetatable({Primary={},Secondary={},Owner=owner},{__index=weaponMeta}); SWEP.Weapon=SWEP end
+local owner={GetViewModel=function() return vm end,SetAnimation=function() end,
+    GetAmmoCount=function(self) return self.reserve or 0 end,RemoveAmmo=function(self,amount) self.reserve=self.reserve-amount end,
+    GetAimVector=function() return Vector(1,0,0) end,EyePos=function() return Vector(100,0,0) end}
+local weaponMeta={EntIndex=function() return 1 end,SetHoldType=function() end,SendWeaponAnim=function() end,
+    CanPrimaryAttack=function(self) return self.clip>0 end,GetOwner=function(self) return self.Owner end,Clip1=function(self) return self.clip end,
+    TakePrimaryAmmo=function(self,amount) self.clip=self.clip-amount; self.consumed=(self.consumed or 0)+amount end,
+    SetClip1=function(self,count) self.clip=count end,SetNextPrimaryFire=function() end,Remove=function(self) self.removed=true end}
+local function newWeapon() SWEP=setmetatable({Primary={},Secondary={},Owner=owner,clip=1},{__index=weaponMeta}); SWEP.Weapon=SWEP end
 local grenadeMeta={EntIndex=function(self) return self.index end,SetModel=function(self,path) self.model=path end,PhysicsInit=function() end,SetMoveType=function() end,
     SetSolid=function() end,SetOwner=function(self,ply) self.owner=ply end,GetOwner=function(self) return self.owner end,
     SetPos=function(self,pos) self.pos=pos end,GetPos=function(self) return self.pos end,Remove=function(self) self.removed=true end,
@@ -53,9 +57,30 @@ test("grenade launchers retain projectile speed, ammo use and delayed owner chec
         assert(projectile.owner==owner and projectile.pos.x==140 and projectile.Armed and SWEP.consumed==1)
         assert(projectile:GetExplosionDelay()==5 and timers[projectile.Timer][1]==5)
         owner.removed=true
-        timers[SWEP:WeaponReloadIdentifier()][2]()
-        assert(not owner.stripped)
+        deferred[#deferred]()
+        assert(not SWEP.removed)
         owner.removed=nil
+    end
+`));
+
+test("infection and antidote launchers keep stacked rounds, refills during a throw and legacy reserve ammo", () => run(setup + `
+    for _,kind in ipairs({"infection","antidote"}) do
+        newWeapon(); include("zombieplague/entities/weapons/zp_"..kind.."_grenade_thrower.lua")
+        SWEP:Initialize(); SWEP.clip=2
+        local before=#deferred
+        owner.reserve=1
+        SWEP:Reload(); assert(not SWEP.Reloading and SWEP.clip==2)
+        SWEP:PrimaryAttack(); assert(SWEP.clip==1 and #deferred==before)
+        SWEP:PrimaryAttack(); assert(SWEP.clip==0 and #deferred==before+1)
+        deferred[before+1](); assert(not SWEP.removed)
+        SWEP:Reload(); assert(SWEP.Reloading)
+        SWEP.clip=2; timers[SWEP:WeaponReloadIdentifier()][2]()
+        assert(not SWEP.Reloading and SWEP.clip==2 and owner.reserve==1)
+        SWEP.clip=0; SWEP:Reload(); timers[SWEP:WeaponReloadIdentifier()][2]()
+        assert(not SWEP.Reloading and SWEP.clip==1 and owner.reserve==0)
+        SWEP:PrimaryAttack(); assert(SWEP.clip==0)
+        SWEP.clip=1; deferred[#deferred](); assert(not SWEP.removed)
+        SWEP:PrimaryAttack(); deferred[#deferred](); assert(SWEP.removed)
     end
 `));
 

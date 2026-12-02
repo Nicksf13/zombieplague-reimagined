@@ -3,7 +3,11 @@ import type { BotSenses } from "./sv_bot_perception";
 export interface BreakableTarget { Entity: GLuaEntity; Aim: GLuaVector; }
 export interface BreakableIntent extends BreakableTarget { Steering: BotSteering; }
 interface Attempt { Entity: GLuaEntity; Started: number; Progress: number; Health: number; Observed: number; }
-interface BreakerContract { Reset(): void; Resolve(ply: ZPServerPlayer, steering: BotSteering, senses: BotSenses, now: number): BreakableIntent | undefined; }
+interface BreakerContract {
+    Reset(): void;
+    CanAttempt(entity: GLuaEntity, now: number): boolean;
+    Resolve(ply: ZPServerPlayer, steering: BotSteering, senses: BotSenses, now: number): BreakableIntent | undefined;
+}
 const classes = ["func_breakable", "func_breakable_surf", "prop_physics", "prop_physics_multiplayer", "prop_dynamic"];
 export function breakable(entity: GLuaEntity): boolean {
     if (!IsValid(entity) || !classes.includes(entity.GetClass())) return false;
@@ -26,11 +30,12 @@ export class BotBreaker implements BreakerContract {
     private attempt: Attempt | undefined;
     private ignored = new Map<GLuaEntity, number>();
     Reset(): void { this.attempt = undefined; this.ignored.clear(); }
+    CanAttempt(entity: GLuaEntity, now: number): boolean { return breakable(entity) && (this.ignored.get(entity) ?? 0) <= now; }
     Resolve(ply: ZPServerPlayer, steering: BotSteering, senses: BotSenses, now: number): BreakableIntent | undefined {
         for (const [entity, until] of this.ignored) if (!IsValid(entity) || now >= until) this.ignored.delete(entity);
         const entity = steering.Obstruction;
         if (senses.Visible || senses.RecentDamage || !ply.OnGround() || ply.WaterLevel() >= 2 || !entity ||
-            (this.ignored.get(entity) ?? 0) > now) { this.attempt = undefined; return; }
+            !this.CanAttempt(entity, now)) { this.attempt = undefined; return; }
         const aim = visibleSurface(ply, entity);
         if (!aim) { this.attempt = undefined; return; }
         const health = entity.Health();

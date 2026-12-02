@@ -144,7 +144,7 @@ export class BotBoostManager implements BoostContract {
         const support = pair.Support, climber = pair.Climber, climbing = ply === climber;
         const supportReady = support.OnGround() && support.GetPos().DistToSqr(base) <= 144;
         const nearApproach = climber.OnGround() && climber.GetPos().DistToSqr(approach) <= 256;
-        if (pair.Phase === "assemble" && supportReady && support.Ducking() && nearApproach) { pair.Phase = "mount"; pair.PhaseAt = now; }
+        if (pair.Phase === "assemble" && supportReady && support.Crouching() && nearApproach) { pair.Phase = "mount"; pair.PhaseAt = now; }
         if (pair.Phase === "mount" && climber.OnGround() && climber.GetGroundEntity() === support) { pair.Phase = "jump"; pair.PhaseAt = now; }
         if (pair.Phase === "jump" && pair.Launched && !climber.OnGround()) { pair.Phase = "land"; pair.PhaseAt = now; }
         if (pair.Phase === "jump" && !pair.Launched && !climber.OnGround()) { this.End(pair, false); return; }

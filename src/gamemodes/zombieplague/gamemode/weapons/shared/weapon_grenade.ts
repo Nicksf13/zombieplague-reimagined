@@ -14,22 +14,24 @@ weapon.Initialize = function (): void {
         this.InitializeConstruction();
 };
 weapon.PrimaryAttack = function (): void {
-    if (!this.CanPrimaryAttack() || !IsValid(this.Owner))
+    const owner = this.GetOwner();
+    if (this.Reloading || !IsValid(owner) || !this.CanPrimaryAttack())
         return;
     if (infection) {
         this.SendWeaponAnim(ACT_VM_THROW);
-        this.Owner.SetAnimation(PLAYER_ATTACK1);
+        owner.SetAnimation(PLAYER_ATTACK1);
         this.ShootGrenade();
     }
     else {
         this.ShootGrenade();
         this.SendWeaponAnim(ACT_VM_THROW);
-        this.Owner.SetAnimation(PLAYER_ATTACK1);
+        owner.SetAnimation(PLAYER_ATTACK1);
     }
-    if (SERVER)
-        timer.Create(this.WeaponReloadIdentifier(), 0.3, 1, () => {
-            if (IsValid(this) && IsValid(this.Owner))
-                this.Owner.StripWeapon(this.GetClass());
+    this.SetNextPrimaryFire(CurTime() + 0.3);
+    if (SERVER && this.Clip1() === 0)
+        timer.Simple(0.3, () => {
+            if (IsValid(this) && IsValid(owner) && this.GetOwner() === owner && this.Clip1() === 0 &&
+                owner.GetAmmoCount(this.Primary.Ammo) <= 0) this.Remove();
         });
 };
 weapon.SecondaryAttack = function (): void {
@@ -48,14 +50,24 @@ weapon.SecondaryAttack = function (): void {
 };
 weapon.WeaponReloadIdentifier = function (): string { return this.ID + "Reload"; };
 weapon.Reload = function (): void {
-    if (!IsValid(this.GetOwner()) || this.Clip1() === this.Primary.ClipSize || this.GetOwner().GetAmmoCount(this.Primary.Ammo) <= 0)
+    const owner = this.GetOwner(), ammo = this.Primary.Ammo;
+    if (this.Reloading || !IsValid(owner) || this.Clip1() >= this.Primary.ClipSize || owner.GetAmmoCount(ammo) <= 0)
         return;
     const duration = infection ? 2 : 1.5;
     this.Reloading = true;
     this.SetNextPrimaryFire(CurTime() + duration);
-    this.DefaultReload(ACT_VM_DRAW);
-    timer.Create(this.WeaponReloadIdentifier(), duration, 1, () => { if (IsValid(this))
-        this.Reloading = false; });
+    this.SendWeaponAnim(ACT_VM_DRAW);
+    timer.Create(this.WeaponReloadIdentifier(), duration, 1, () => {
+        if (!IsValid(this)) return;
+        this.Reloading = false;
+        if (!SERVER || !IsValid(owner) || this.GetOwner() !== owner) return;
+        const clip = this.Clip1();
+        // A purchase during the animation may already have filled or exceeded the reload capacity.
+        const amount = Math.min(this.Primary.ClipSize - clip, owner.GetAmmoCount(ammo));
+        if (amount <= 0) return;
+        owner.RemoveAmmo(amount, ammo);
+        this.SetClip1(clip + amount);
+    });
 };
 weapon.ShootGrenade = function (): void {
     const owner = this.GetOwner();
@@ -72,8 +84,6 @@ weapon.ShootGrenade = function (): void {
     entity.Spawn();
     // Initialize sets the default delay, so configure the spawned entity afterwards.
     entity.SetExplosionDelay(this.ProjectileDelay);
-    if (this.ProjectileMode === TIME_MODE)
-        entity.Arm();
     const physics = entity.GetPhysicsObject();
     if (!IsValid(physics)) {
         entity.Remove();
@@ -82,6 +92,8 @@ weapon.ShootGrenade = function (): void {
     direction.Mul(infection ? 1000 : 1500);
     direction.Add(VectorRand(-10, 10));
     physics.ApplyForceCenter(direction);
+    if (this.ProjectileMode === TIME_MODE)
+        entity.Arm();
     this.TakePrimaryAmmo(1);
 };
 weapon.Deploy = function (): boolean {

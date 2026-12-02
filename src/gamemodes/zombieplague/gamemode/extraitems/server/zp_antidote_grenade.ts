@@ -1,21 +1,18 @@
+const { giveGrenade } = include("zombieplague/gamemode/sv_grenade_inventory.lua") as typeof import("../../weapons/server/grenades/sv_grenade_inventory");
+
 export default new ExtraItemDefinition({
     ID: "ZPAntidoteGrenade",
     Name: "ExtraItemAntidoteGrenade",
-    Price: 20,
+    Price: 10,
     BuySounds: ["items/medshot4.wav"],
     OnBuy: function (this: ZPExtraItem, ply: ZPServerPlayer) {
-        let Weap = ply.GetWeapon(ANTIDOTE_GRENADE);
-        if (IsValid(Weap)) {
-            ply.GiveAmmo(1, Weap.GetPrimaryAmmoType(), true);
-        }
-        else {
-            ply.GiveZombieAllowedWeapon(ANTIDOTE_GRENADE);
-        }
+        if (!giveGrenade(ply, ANTIDOTE_GRENADE, true)) return false;
         ply.SelectWeapon(ANTIDOTE_GRENADE);
+        return true;
     },
     CanBuy: function (this: ZPExtraItem, ply: ZPServerPlayer) {
-        let AntidoteGrenade = ply.GetWeapon(ANTIDOTE_GRENADE);
-        return (((((RoundManager as ZPServerRoundManager).IsPlayingRound() && (!(RoundManager as ZPServerRoundManager).IsSpecialRound())) && (!(RoundManager as ZPServerRoundManager).LastZombie())) && ply.Alive()) && ((!IsValid(AntidoteGrenade)) || (IsValid(AntidoteGrenade) && (AntidoteGrenade.Clip1() < 1))));
+        const round = RoundManager as ZPServerRoundManager;
+        return ply.Alive() && round.IsPlayingRound() && !round.IsSpecialRound() && !round.LastZombie();
     },
 });
 

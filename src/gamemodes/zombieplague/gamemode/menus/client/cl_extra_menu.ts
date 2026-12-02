@@ -71,6 +71,7 @@ export class ExtraMenuController implements ZPExtraMenuController {
             reply.Code === "restricted" ? "zombieplague.extraitemcantbuy" : reply.Code === "insufficient" ? "zombieplague.extraitemenought" :
             reply.Code === "rate_limited" ? "zombieplague.weaponmenuratelimited" : "zombieplague.mainmenuextrasdescription";
         this.nextRefresh = CurTime() + (this.snapshot && this.snapshot.Team !== this.Team() ? 0.3 : 2);
+        if (reply.Code === "bought") { this.Close(); return; }
         this.Update();
     }
     Tick(): void {

@@ -22,6 +22,7 @@ function auraMaterial(this: void, name: string, sourcePath: string): GLuaMateria
 const ribbon = auraMaterial("zp_special_aura_ribbon", "sprites/laserbeam");
 const glow = auraMaterial("zp_special_aura_glow", "sprites/light_glow02_add");
 const maxDistance = 2560;
+const frostColor = Color(80, 180, 255);
 
 function roleColor(this: void, ply: ZPClientPlayer): GLuaColor | undefined {
     if (ply.IsNemesis() && ply.IsZombie()) return NEMESIS_COLOR;
@@ -29,19 +30,20 @@ function roleColor(this: void, ply: ZPClientPlayer): GLuaColor | undefined {
     return undefined;
 }
 
-function drawAura(this: void, ply: ZPClientPlayer, tint: GLuaColor, time: number, opacity: number): void {
+function drawAura(this: void, ply: ZPClientPlayer, tint: GLuaColor, time: number, opacity: number, frozen = false): void {
     const origin = ply.GetPos(), mins = ply.OBBMins(), maxs = ply.OBBMaxs();
     const height = Math.max(16, maxs.z - mins.z);
     const radius = Math.max(maxs.x - mins.x, maxs.y - mins.y) * 0.6 + 3;
     const centerX = origin.x + (mins.x + maxs.x) * 0.5;
     const centerY = origin.y + (mins.y + maxs.y) * 0.5;
-    const phase = time * 2.8 + ply.EntIndex() * 0.73;
+    const phase = time * 2.8 + ply.EntIndex() * 0.73 + (frozen ? Math.PI / 3 : 0);
+    const strands = frozen ? 2 : 3, steps = frozen ? 10 : 16;
     const pulse = (0.8 + Math.sin(time * 5 + ply.EntIndex()) * 0.2) * opacity;
     const outer = Color(tint.r, tint.g, tint.b, 75 * pulse);
     const core = Color(tint.r * 0.7 + 76, tint.g * 0.7 + 76, tint.b * 0.7 + 76, 150 * pulse);
 
     function point(this: void, fraction: number, strand: number): GLuaVector {
-        const angle = phase + fraction * Math.PI * 2.2 + strand * Math.PI * 2 / 3;
+        const angle = phase + fraction * Math.PI * 2.2 + strand * Math.PI * 2 / strands;
         const spread = radius * (0.65 + Math.sin(fraction * Math.PI) * 0.35) +
             Math.sin(time * 7 + fraction * 15 + strand) * 2;
         return Vector(centerX + Math.cos(angle) * spread, centerY + Math.sin(angle) * spread,
@@ -50,11 +52,11 @@ function drawAura(this: void, ply: ZPClientPlayer, tint: GLuaColor, time: number
 
     if (ribbon) {
         render.SetMaterial(ribbon);
-        for (let strand = 0; strand < 3; strand++) {
+        for (let strand = 0; strand < strands; strand++) {
             let previous = point(0, strand);
-            for (let step = 1; step <= 16; step++) {
-                const fraction = step / 16, position = point(fraction, strand);
-                const envelope = Math.sin((fraction - 1 / 32) * Math.PI);
+            for (let step = 1; step <= steps; step++) {
+                const fraction = step / steps, position = point(fraction, strand);
+                const envelope = Math.sin((fraction - 0.5 / steps) * Math.PI);
                 outer.a = 75 * pulse * envelope;
                 core.a = 150 * pulse * envelope;
                 render.DrawBeam(previous, position, 7 * envelope, fraction - time, fraction + 0.15 - time, outer);
@@ -77,8 +79,8 @@ function drawAura(this: void, ply: ZPClientPlayer, tint: GLuaColor, time: number
     }
 }
 
-hook.Add("PostDrawTranslucentRenderables", "ZPSpecialRoleAura", (depth, skybox) => {
-    if (depth || skybox) return;
+hook.Add("PostDrawTranslucentRenderables", "ZPSpecialRoleAura", (depth, skybox, drawing3DSkybox) => {
+    if (depth || skybox || drawing3DSkybox) return;
     const viewer = LocalPlayer();
     if (!IsValid(viewer)) return;
     const eye = EyePos(), time = CurTime();
@@ -88,10 +90,13 @@ hook.Add("PostDrawTranslucentRenderables", "ZPSpecialRoleAura", (depth, skybox) 
         if (ply === viewer && !viewer.ShouldDrawLocalPlayer()) continue;
         if (viewer.GetObserverMode() === OBS_MODE_IN_EYE && viewer.GetObserverTarget() === ply) continue;
         const tint = roleColor(ply);
-        if (!tint) continue;
+        const frozen = ply.IsZombie() && ply.GetNWFloat("ZPFrozenUntil", 0) > time;
+        if (!tint && !frozen) continue;
         const origin = ply.GetPos();
         const distance = Math.sqrt((eye.x - origin.x) ** 2 + (eye.y - origin.y) ** 2 + (eye.z - origin.z) ** 2);
         if (distance >= maxDistance) continue;
-        drawAura(ply, tint, time, Math.min(1, (maxDistance - distance) / 512));
+        const opacity = Math.min(1, (maxDistance - distance) / 512);
+        if (tint) drawAura(ply, tint, time, opacity);
+        if (frozen) drawAura(ply, frostColor, time, opacity, true);
     }
 });

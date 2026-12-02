@@ -60,6 +60,7 @@ interface GLuaUserCommand {
     SelectWeapon(this: GLuaUserCommand, weapon: GLuaWeapon): void;
 }
 declare const MASK_PLAYERSOLID: number, MASK_SHOT: number, NAV_MESH_CROUCH: number, NAV_MESH_JUMP: number;
+declare const NAV_MESH_TRANSIENT: number, NAV_MESH_BLOCKED_LUA: number, NAV_MESH_NAV_BLOCKER: number, NAV_MESH_BLOCKED_PROPDOOR: number;
 /** @noSelf */
 declare namespace math { function atan2(y: number, x: number): number; }
 /** @noSelf */

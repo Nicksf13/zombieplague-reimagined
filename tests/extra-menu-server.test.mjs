@@ -6,6 +6,11 @@ test("extra shop catalogs expose prices and team-specific rules without callback
     local response=extraCatalog(1); local snapshot=response.Snapshot
     assert(response.Code=="catalog" and snapshot.Balance==200 and snapshot.Team=="human" and snapshot.Alive)
     assert(extraEntry(snapshot,"ZPArmor").Price==12 and extraEntry(snapshot,"ZPArmor").Availability=="available")
+    local grenadePrice=extraEntry(snapshot,"ZPGrenade").Price
+    assert(grenadePrice==10)
+    for _,id in ipairs({"ZPDecoyGrenade","ZPFireGrenade","ZPFrostGrenade","ZPFlareGrenade","ZPAntidoteGrenade"}) do
+        assert(extraEntry(snapshot,id).Price==grenadePrice,id)
+    end
     assert(not extraEntry(snapshot,"ZPZombieMadness"))
     assert(not extraEntry(snapshot,"ZPRPG7") and not snapshot.Truncated)
     for _,entry in ipairs(snapshot.Entries) do
@@ -13,6 +18,7 @@ test("extra shop catalogs expose prices and team-specific rules without callback
     end
     ply.human=false; special=true
     snapshot=extraCatalog(2).Snapshot
+    assert(extraEntry(snapshot,"ZPInfectionBomb").Price==grenadePrice)
     assert(extraEntry(snapshot,"ZPAntidote").Availability=="restricted")
     assert(extraEntry(snapshot,"ZPZombieMadness").Availability=="available")
     assert(not extraEntry(snapshot,"ZPArmor"))
@@ -40,6 +46,34 @@ test("a purchase uses the real server price, delivers once and refreshes the aut
     assert(buyExtra(1,"human","ZPArmor").Code=="bought" and ply.armor==100 and ply.charges==1)
     assert(buyExtra(1,"zombie","ZPZombieMadness").Code=="invalid_item" and not ply.madness)
     assert(buyExtra(2,"human","ZPArmor").Code=="bought" and ply.armor==200 and ply.charges==2)
+`));
+
+test("grenade purchases add inventory again while respecting delivery failure and temporary restrictions", () => run(extraServerSetup + `
+    ANTIDOTE_GRENADE,INFECTION_BOMB="zp_antidote_grenade_thrower","zp_infection_grenade_thrower"
+    ply:SetZombieAllowedWeapons({})
+    function ply:SelectWeapon(class) self.selected=class end
+    function ply:Give(class)
+        if self.failedGive then return end
+        local weapon={clip=1,Clip1=function(self) return self.clip end,
+            SetClip1=function(self,count) self.clip=count end,GetPrimaryAmmoType=function() return 10 end}
+        self.inventory[class]=weapon; return weapon
+    end
+    function ply:GiveAmmo(amount)
+        if self.ammo==1 then return 0 end
+        self.ammo=self.ammo+amount; return amount
+    end
+    assert(buyExtra(1,"human","ZPGrenade").Code=="bought")
+    assert(buyExtra(2,"human","ZPGrenade").Code=="bought" and ply.ammo==1)
+    assert(buyExtra(3,"human","ZPGrenade").Code=="restricted" and ply.balance==180)
+    assert(buyExtra(4,"human","ZPAntidoteGrenade").Code=="bought" and ply.selected==ANTIDOTE_GRENADE)
+    assert(buyExtra(5,"human","ZPAntidoteGrenade").Code=="bought" and ply:GetWeapon(ANTIDOTE_GRENADE):Clip1()==2)
+    lastZombie=true; assert(buyExtra(6,"human","ZPAntidoteGrenade").Code=="restricted")
+    ply.human=false; ply.failedGive=true
+    assert(buyExtra(7,"zombie","ZPInfectionBomb").Code=="restricted" and ply.balance==160)
+    ply.failedGive=false
+    assert(buyExtra(8,"zombie","ZPInfectionBomb").Code=="bought" and ply:ZombieCanUseWeapon(INFECTION_BOMB))
+    assert(buyExtra(9,"zombie","ZPInfectionBomb").Code=="bought" and ply:GetWeapon(INFECTION_BOMB):Clip1()==2)
+    special=true; assert(buyExtra(10,"zombie","ZPInfectionBomb").Code=="restricted" and ply.balance==140)
 `));
 
 test("team, life, item restrictions and current balance are rechecked when buying", () => run(extraServerSetup + `

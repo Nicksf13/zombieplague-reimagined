@@ -5,6 +5,8 @@ import { decoySetup as setup } from "./helpers/decoy.mjs";
 test("pin and impact sounds play once on the server, throttle resting contacts and preserve base arming", () => run(setup + `
     file.Exists=function() return true end
     ZPDecoy:Give(human); local weapon=human.held
+    weapon:SecondaryAttack()
+    assert(weapon.ProjectileMode==ARM_ON_HIT_MODE)
     blocked=true; weapon:PrimaryAttack(); assert(not weapon.sounds)
     blocked=false; SERVER,CLIENT=false,true
     weapon:PrimaryAttack(); assert(not weapon.sounds)
@@ -34,7 +36,7 @@ test("handling sounds fall back to installed HL2 audio when the preferred grenad
 `));
 
 test("every simulated shot emits a bounded orange sprite flash and smoke puff at the grenade", () => run(setup + `
-    local grenade=launch(human); arm(grenade)
+    local grenade=launch(human); impact(grenade)
     assert(#sprites==1 and #effects==1)
     local packet=sprites[1]
     assert(packet.Pos.x==grenade.position.x and packet.Pos.z==grenade.position.z+6)
@@ -50,7 +52,7 @@ test("every simulated shot emits a bounded orange sprite flash and smoke puff at
         end
     end
     grenade.position=Vector(500,0,128)
-    for step=1,20 do advance(10.75+step*0.1) end
+    for step=1,20 do advance(10+step*0.1) end
     assert(#sprites>1 and #sprites==#effects)
     assert(sprites[#sprites].Pos.x==500 and sprites[#sprites].Pos.z==134)
     local count=#sprites; advance(21); advance(30)

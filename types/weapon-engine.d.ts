@@ -54,6 +54,7 @@ interface ZPServerPlayer {
     SetAnimation(this: ZPServerPlayer, animation: number): void;
     LagCompensation(this: ZPServerPlayer, enabled: boolean): void;
     GetAmmoCount(this: ZPServerPlayer, ammo: number | string): number;
+    RemoveAmmo(this: ZPServerPlayer, amount: number, ammo: number | string): void;
 }
 interface GLuaDamageInfo {
     SetAttacker(this: GLuaDamageInfo, attacker: GLuaEntity): void;
@@ -67,6 +68,7 @@ interface ZPGrenade extends GLuaEntity {
     BaseClass: {
         Initialize: (this: void, entity: ZPGrenade) => void;
         PhysicsCollide: (this: void, entity: ZPGrenade, data: unknown, physics: GLuaPhysics) => void;
+        OnRemove: (this: void, entity: ZPGrenade) => void;
     };
     Initialize(this: ZPGrenade): void;
     PhysicsCollide(this: ZPGrenade, data: unknown, physics: GLuaPhysics): void;
@@ -98,6 +100,7 @@ interface ZPScriptedWeapon extends GLuaEntity {
     TakePrimaryAmmo(this: ZPScriptedWeapon, amount: number): void;
     CanPrimaryAttack(this: ZPScriptedWeapon): boolean;
     Clip1(this: ZPScriptedWeapon): number;
+    SetClip1(this: ZPScriptedWeapon, count: number): void;
     DefaultReload(this: ZPScriptedWeapon, animation: number): void;
     Initialize(this: ZPScriptedWeapon): void; SetupDataTables(this: ZPScriptedWeapon): void;
     UpdateNextIdle(this: ZPScriptedWeapon): void; PrimaryAttack(this: ZPScriptedWeapon, right?: boolean): void;

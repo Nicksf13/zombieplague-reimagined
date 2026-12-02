@@ -1,9 +1,10 @@
 export {};
 const { captureSound } = include("sv_decoy_sound.lua") as typeof import("./sv_decoy_sound");
+const { giveGrenade } = include("sv_grenade_inventory.lua") as typeof import("../grenades/sv_grenade_inventory");
 const weaponClass = "zp_decoy_grenade_thrower";
 interface Decoy {
     ID: number; Entity: ZPGrenade; Owner: ZPServerPlayer; Sound: string;
-    ArmBy: number; Until: number; NextShot: number; Shots: number; BurstRemaining: number;
+    Expires: number; Until: number; NextShot: number; Shots: number; BurstRemaining: number;
 }
 
 function emitSprites(this: void, position: GLuaVector): void {
@@ -28,24 +29,18 @@ class DecoyService implements ZPDecoyService {
         return IsValid(player) && player.Alive() && player.Team() === TEAM_HUMANS &&
             RoundManager.GetRoundState() === ROUND_PLAYING;
     }
-    private HasActive(player: ZPServerPlayer): boolean {
-        for (const [, decoy] of pairs(this.decoys)) if (decoy?.Owner === player && IsValid(decoy.Entity)) return true;
-        return false;
-    }
-    CanBuy(player: ZPServerPlayer): boolean {
-        return this.Allowed(player) && !IsValid(player.GetWeapon(weaponClass)) &&
-            !this.HasActive(player) && Object.keys(this.decoys).length < 32;
-    }
-    Give(player: ZPServerPlayer): void {
-        if (!this.CanBuy(player)) return;
-        const sound = captureSound(player), weapon = player.Give(weaponClass);
-        if (!IsValid(weapon)) return;
-        weapon.DecoySound = sound;
+    CanBuy(player: ZPServerPlayer): boolean { return this.Allowed(player); }
+    Give(player: ZPServerPlayer): boolean {
+        if (!this.CanBuy(player)) return false;
+        const sound = captureSound(player), weapon = giveGrenade(player, weaponClass);
+        if (!weapon) return false;
+        weapon.DecoySound ??= sound;
         player.SelectWeapon(weaponClass);
+        return true;
     }
     Throw(weapon: ZPScriptedWeapon): boolean {
         const owner = weapon.GetOwner();
-        if (!this.Allowed(owner) || owner.IsFrozen() || this.HasActive(owner) ||
+        if (!this.Allowed(owner) || owner.IsFrozen() ||
             Object.keys(this.decoys).length >= 32 || weapon.Clip1() < 1) return false;
         const aim = owner.GetAimVector(), eye = owner.EyePos();
         const trace = util.TraceHull({ start: eye, endpos: Vector(eye.x + aim.x * 40, eye.y + aim.y * 40, eye.z + aim.z * 40),
@@ -54,19 +49,23 @@ class DecoyService implements ZPDecoyService {
         const entity = ents.Create("zp_decoy_grenade");
         if (!IsValid(entity)) return false;
         entity.SetOwner(owner); entity.SetPos(trace.HitPos); entity.Spawn();
-        entity.SetExplosionDelay(0.75);
+        entity.SetMode(weapon.ProjectileMode);
+        entity.SetExplosionDelay(weapon.ProjectileDelay);
         const physics = entity.GetPhysicsObject();
         if (!IsValid(physics)) { entity.Remove(); return false; }
         const velocity = owner.GetVelocity();
         physics.SetVelocity(Vector(aim.x * 700 + velocity.x, aim.y * 700 + velocity.y, aim.z * 700 + velocity.z + 120));
         this.decoys[entity.EntIndex()] = { ID: entity.EntIndex(), Entity: entity, Owner: owner, Sound: weapon.DecoySound ?? captureSound(owner),
-            ArmBy: CurTime() + 3, Until: 0, NextShot: 0, Shots: 0, BurstRemaining: 0 };
+            Expires: CurTime() + 60, Until: 0, NextShot: 0, Shots: 0, BurstRemaining: 0 };
+        if (weapon.ProjectileMode === TIME_MODE) entity.Arm();
         return true;
     }
     Activate(grenade: ZPGrenade): void {
         const decoy = this.decoys[grenade.EntIndex()];
         if (!decoy || decoy.Entity !== grenade || decoy.Until > 0) return;
         if (!this.Allowed(decoy.Owner)) { this.Destroy(decoy); return; }
+        grenade.SetTrailColor(undefined);
+        grenade.SetPlasmaColor(undefined);
         decoy.Until = CurTime() + 10; decoy.NextShot = CurTime();
     }
     Forget(grenade: ZPGrenade): void {
@@ -102,9 +101,11 @@ class DecoyService implements ZPDecoyService {
                 util.Effect("Explosion", effect);
                 continue;
             }
-            // A bounded fallback also arms grenades thrown into water or without a collision callback.
-            if (decoy.Until === 0 && CurTime() >= decoy.ArmBy) this.Activate(decoy.Entity);
-            if (decoy.Until === 0 || decoy.NextShot > CurTime()) continue;
+            if (decoy.Until === 0) {
+                if (CurTime() >= decoy.Expires) this.Destroy(decoy);
+                continue;
+            }
+            if (decoy.NextShot > CurTime()) continue;
             if (decoy.BurstRemaining <= 0) decoy.BurstRemaining = math.random(1, 5);
             decoy.Entity.EmitSound(decoy.Sound);
             ZPRadar.Decoy(decoy.Entity);
