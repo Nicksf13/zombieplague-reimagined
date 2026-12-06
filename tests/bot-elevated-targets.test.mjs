@@ -103,6 +103,22 @@ test("a small vertical floor change invalidates the previous route immediately",
     assert(navigator.path[#navigator.path].To==3 and navigator:Status().Replans==2)
 `));
 
+test("a bot that falls below both ends of its current passage replans from the floor where it lands", () => run(setup + `
+    loaded=true
+    local lower,upper,goal=newArea(1,0),newArea(2,0,0,200),newArea(3,300,0,200)
+    upper.adjacent={goal}
+    bot.position=upper.center
+    navigator:Steer(bot,goal.center,now,learner)
+    assert(navigator.path[1].From==2 and navigator.path[1].To==3)
+    bot.airborne=true; bot.position=Vector(0,0,120); now=10.2
+    navigator:Steer(bot,goal.center,now,learner)
+    assert(navigator:Status().Replans==1,"do not change floors based on an airborne observation")
+    bot.airborne=false; bot.position=lower.center; now=10.4
+    local steering=navigator:Steer(bot,goal.center,now,learner)
+    assert(steering.Unreachable and not steering.Position and navigator:Status().Replans==2,
+        "stop steering toward the old passage above the bot")
+`));
+
 test("visible unreachable humans are temporarily ignored so bots can select a reachable target", () => run(botSetup + `
     loaded=true
     local start,roof,groundTarget=newArea(1,0),newArea(2,0,0,200),newArea(3,600)

@@ -142,7 +142,7 @@ test("editor discovers both realms and their ambient dependencies without runtim
             ["gamemode/weapons/client/cl_grenade_identity.ts", "client"],
             ["gamemode/effects/client/cl_frozen_shell.ts", "client"],
             ...["sv_elemental_grenades", "sv_grenade_status"].map(name => ["gamemode/weapons/server/grenades/" + name + ".ts", "server"]),
-            ...["grenade_presentation", "weapon_elemental_grenade"].map(name => ["gamemode/weapons/shared/" + name + ".ts", "server"]),
+            ["gamemode/weapons/shared/weapon_elemental_grenade.ts", "server"],
             ...["fire", "frost", "flare"].flatMap(kind => [
                 ["gamemode/weapons/shared/projectiles/zp_" + kind + "_grenade.ts", "server"],
                 ["gamemode/weapons/shared/sweps/zp_" + kind + "_grenade_thrower.ts", "server"],

@@ -8,6 +8,7 @@ export interface MoveOption {
     SpeedLimit?: number;
     Precision?: boolean;
     EdgeRecovery?: boolean;
+    SupportMargin?: number;
     JumpReason?: string;
 }
 export interface MoveFrame {

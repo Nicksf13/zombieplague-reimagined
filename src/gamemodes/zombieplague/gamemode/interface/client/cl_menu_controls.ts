@@ -93,4 +93,21 @@ _G.ZPMenuControls = {
                 ZPMenuControls.MenuOption(option, palette, () => option.GetText() === combo.GetText());
         };
     },
+    CheckBoxLabel(this: void, checkbox, palette, square): void {
+        const button = checkbox.Button;
+        checkbox.Label.SetFont("DermaDefault");
+        checkbox.Paint = () => { checkbox.SetTextColor(checkbox.IsEnabled() ? palette.Text : palette.Muted); };
+        button.Paint = (width, height) => {
+            background(button, palette, square, width, height, button.HasFocus() || checkbox.Label.IsHovered() || checkbox.GetChecked());
+            if (!checkbox.GetChecked()) return;
+            const color = checkbox.IsEnabled() ? palette.Accent : palette.Muted;
+            surface.SetDrawColor(color.r, color.g, color.b, color.a);
+            const left = Math.floor(width * 0.27), middle = Math.floor(width * 0.43), right = Math.floor(width * 0.74);
+            const top = Math.floor(height * 0.29), bend = Math.floor(height * 0.65), start = Math.floor(height * 0.49);
+            for (const offset of [0, 1]) {
+                surface.DrawLine(left, start + offset, middle, bend + offset);
+                surface.DrawLine(middle, bend + offset, right, top + offset);
+            }
+        };
+    },
 };

@@ -45,7 +45,7 @@ test("class, item and map registrations belong to the receiving instance", () =>
 `));
 
 test("bank callbacks retain their instance and preserve failed balances for retry", () => run(construct + `
-    file.Exists = function() return true end
+    file.CreateDir = function(path) assert(path=="zombieplague/bank") end
     include("sv_bank.lua")
     local saved, fail = {}, true
     local diagnostics = {}

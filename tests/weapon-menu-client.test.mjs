@@ -32,6 +32,18 @@ test("search and family filters combine locally and preserve the text field in e
         local frame
         for _,panel in ipairs(panels) do if panel.kind=="DFrame" and not panel.removed then frame=panel end end
         local search,combo=frame.children[2],frame.children[3]
+        local checkbox=frame.children[4]
+        local palette=ZPThemes.themes[theme].Palette
+        local border,mark
+        local roundedBox,setColor=draw.RoundedBox,surface.SetDrawColor
+        draw.RoundedBox=function(radius,x,y,w,h,color)
+            if x==0 then border=color; assert(radius==(theme=="classic" and 4 or 0)) end
+        end
+        surface.SetDrawColor=function(r,g,b,a) mark={r,g,b,a} end
+        checkbox:Paint(100,26); checkbox.Button:Paint(15,15)
+        assert(checkbox.textColor==palette.Text and border==palette.Accent)
+        assert(mark[1]==palette.Accent.r and mark[2]==palette.Accent.g and mark[3]==palette.Accent.b)
+        draw.RoundedBox,surface.SetDrawColor=roundedBox,setColor
         assert(#combo.choices==3 and combo.choices[1][2]=="all")
         local function cards()
             local content=frame.children[#frame.children]
@@ -62,6 +74,8 @@ test("remember choice waits for acknowledgment and rejects malformed preference 
     checkbox:OnChange(false)
     assert(sent[1]=="ZPWeaponMenuRemember" and sent[2]==1 and sent[3]==2 and sent[4]==false)
     assert(not checkbox:IsEnabled() and ZPWeaponMenu:GetState().Snapshot.Remember==true)
+    checkbox:Paint(100,26)
+    assert(not checkbox.Button:IsEnabled() and not checkbox.Label:IsEnabled() and checkbox.textColor==ZPThemes:GetTheme().Palette.Muted)
     snapshot.Remember="false"; reply(2,"preferences")
     assert(ZPWeaponMenu:GetState().Pending)
     snapshot.Remember=false; snapshot.Entries[1].Family="invalid"; reply(2,"preferences")

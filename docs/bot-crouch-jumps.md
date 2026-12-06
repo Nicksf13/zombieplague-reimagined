@@ -23,9 +23,10 @@ sets its position, velocity, jump power or collision rules to perform the move.
 Before offering the action, the planner checks standing takeoff headroom, a
 raised duck-hull forward sweep, landing support, landing height and support
 normal. A player cannot serve as the landing surface for this action;
-cooperative boosts retain their own controller. A ground passage that already
-requires ducking does not offer this standing-launch sequence. Ordinary jump
-candidates also reject landing support above their estimated jump reach.
+cooperative boosts retain their own controller. A required ascent into a
+crouch-marked passage can use a standing launch when the takeoff trace confirms
+headroom. Crouch-required walking keeps its ordinary crouched movement. Ordinary
+jump candidates also reject landing support above their estimated jump reach.
 These bounded local probes do not simulate the full airborne trajectory;
 the engine's movement and collision remain authoritative.
 

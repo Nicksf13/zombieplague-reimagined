@@ -65,6 +65,58 @@ test("a stalled parking reservation releases both bots and cannot immediately be
     assert(traffic:Control(a,now) and traffic:Control(b,now).Position)
 `));
 
+test("after parking, lateral movement and backtracking cannot keep a stalled passage reserved", () => run(setup + `
+    request(a,b)
+    b.position=traffic:Control(b,now).Position
+    traffic:Control(b,now)
+    now=10.5; a.position=Vector(8,0,0)
+    traffic:Control(a,now)
+    for i=1,4 do
+        now=10.5+i*0.8
+        a.position=Vector(i%2==1 and -8 or 8,i%2==1 and -24 or 24,0)
+        traffic:Control(a,now)
+    end
+    assert(not traffic:Diagnostic(a,now) and not traffic:Diagnostic(b,now),
+        "shuffling under a blocked ledge is not progress through it")
+`));
+
+test("a bot on the platform yields when the higher railing has no safe space to park", () => run(setup + `
+    b.position=Vector(50,0,40)
+    util.TraceLine=function(o)
+        local point=o.start
+        local z=point.x<=30 and 0 or (point.x>=50 and math.abs(point.y)<=4 and 40 or nil)
+        return {Hit=z~=nil and point.z>=z and o.endpos.z<=z,Entity=emptyEntity,
+            HitPos=Vector(point.x,point.y,z or o.endpos.z),HitNormal=Vector(0,0,1)}
+    end
+    request(a,b)
+    local parking=traffic:Control(a,now)
+    assert(parking and parking.Position and parking.Position.y~=0)
+    assert(traffic:Diagnostic(b,now).Passer==b:EntIndex(),"the bot on the railing can leave first")
+    assert(not traffic:Control(b,now).Position,"wait until the platform bot is clear")
+    a.position=parking.Position
+    assert(not traffic:Control(b,now),"resume the descent after the platform bot parks")
+`));
+
+test("parking on the canals corner clears the approach and the turn into the next area", () => run(setup + `
+    a.position=Vector(81.31,-989.38,256)
+    b.position=Vector(57.92,-1024.63,256)
+    peers[1].Target=Vector(87.5,-1001,256)
+    peers[1].Entry=Vector(87.5,-1037.5,256)
+    peers[2].Target=Vector(76,-987.5,256)
+    util.TraceLine=function(o)
+        local p=o.start
+        return {Hit=p.x>=0 and p.x<=150 and p.y>=-1075 and p.y<=-950 and p.z>=256 and o.endpos.z<=256,
+            Entity=emptyEntity,HitPos=Vector(p.x,p.y,256),HitNormal=Vector(0,0,1)}
+    end
+    request(a,b)
+    local move=traffic:Control(b,now)
+    assert(move and move.Position and move.Position.x<45,
+        "the previously chosen point near (95,-1049) still blocks the vertical leg of the turn")
+    b.position=move.Position
+    assert(not traffic:Control(a,now) and traffic:Diagnostic(a,now).Ready,
+        "release the passer once the whole grounded hull is out of the crossing")
+`));
+
 test("a shared final goal does not turn opposing local alignment waypoints into following traffic", () => run(setup + `
     local finalGoal=Vector(200,0,0)
     peers[1].Target=finalGoal; peers[2].Target=finalGoal
@@ -87,6 +139,10 @@ test("the bot controller negotiates opposing local routes despite a shared human
     local snapshots=bots:Snapshot()
     assert(snapshots[1].Goal[1]==400 and snapshots[2].Goal[1]==400)
     assert(snapshots[1].Steering[1]>0 and snapshots[2].Steering[1]<80,"the nav graph requires opposing local approaches")
+    local peer=bots:Find(b)
+    -- The blocker is briefly steering around a collision while its waypoint still points into the passage.
+    peer.Plan.Steering.Position=Vector(100,15,0)
+    peer.NextThink=12
     util.TraceHull=function(options)
         local blocker=options.filter==a and b or a
         local toward=(options.endpos.x-options.start.x)*(blocker.position.x-options.filter.position.x)>0
@@ -102,5 +158,5 @@ test("the bot controller negotiates opposing local routes despite a shared human
             if intervention=="traffic:negotiated_passage" then reserved=true end
         end
     end
-    assert(reserved,"traffic must compare immediate navigation direction instead of the shared human position")
+    assert(reserved,"the local detour must not hide the blocker's opposing navigation waypoint")
 `));

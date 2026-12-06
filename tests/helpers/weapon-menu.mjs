@@ -105,6 +105,8 @@ export const panelsSetup = `
 local panels={}
 surface.SetFont=function() end
 surface.GetTextSize=function(text) return #text*8,16 end
+surface.SetDrawColor=function() end
+surface.DrawLine=function() end
 function ScrW() return 1280 end
 function ScrH() return 720 end
 function IsValid(value) return type(value)=="table" and not value.removed end
@@ -149,6 +151,7 @@ function panelMeta:SetPlaceholderText(value) self.placeholder=value end
 function panelMeta:SetTextColor(value) self.textColor=value end
 function panelMeta:SetWrap(value) self.wrap=value end
 function panelMeta:SetChecked(value) self.checked=value end
+function panelMeta:GetChecked() return self.checked==true end
 function panelMeta:SetSortItems(value) self.sorted=value end
 function panelMeta:SetValue(value) self.value=value; self.text=value end
 function panelMeta:Clear() self.choices={} end
@@ -173,6 +176,10 @@ vgui={Create=function(kind,parent)
     if kind=="DComboBox" then
         panel.DropButton=vgui.Create("DPanel",panel)
         panel.DropButton:SetSize(15,15)
+    end
+    if kind=="DCheckBoxLabel" then
+        panel.Button=vgui.Create("DCheckBox",panel); panel.Button:SetSize(15,15)
+        panel.Label=vgui.Create("DLabel",panel)
     end
     return panel
 end}

@@ -256,7 +256,8 @@ export class BotController implements ZPBotManager {
         if (!goal) bot.Motion.Cancel("no_destination");
         if (!boost) {
             this.traffic.Request(ply, steering, this.bots.map(other => ({ Player: other.Player, ID: other.ID,
-                Target: other.Plan?.Steering.Position ?? other.Plan?.Steering.Waypoint, Busy: other.Plan?.Boost !== undefined })), now);
+                Target: other.Plan?.Steering.Waypoint ?? other.Plan?.Steering.Position, Entry: other.Plan?.Steering.Entry,
+                Busy: other.Plan?.Boost !== undefined })), now);
             const negotiated = this.traffic.Control(ply, now);
             if (negotiated) {
                 steering = negotiated; bot.Motion.Cancel("controller_substitution", false, { Controller: "traffic", Reason: "negotiated_passage", Tactical: true, Motion: true });

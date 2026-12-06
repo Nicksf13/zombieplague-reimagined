@@ -12,7 +12,12 @@ const { BotPrecisionTraversal } = include("sv_bot_precision.lua") as typeof impo
 const { fallRisk, diagnostic } = include("sv_bot_traversal.lua") as typeof import("./sv_bot_traversal");
 const { BotSearch } = include("sv_bot_search.lua") as typeof import("./sv_bot_search");
 const { BotPassageTraversal } = include("sv_bot_passage_control.lua") as typeof import("./sv_bot_passage_control");
-export interface BotSteering { Position?: GLuaVector; Waypoint?: GLuaVector; Jump: boolean; Duck: boolean; Use: boolean; Stuck: boolean; Pick?: MoveOption; Unreachable?: boolean; Precision?: boolean; Blocker?: ZPServerPlayer; Obstruction?: GLuaEntity; Controller?: string; Probe?: import("./sv_bot_motion_actions").BlockedProbe; SupportProbe?: import("./sv_bot_precision_support").BlockedSupport; }
+export interface BotSteering {
+    Position?: GLuaVector; Waypoint?: GLuaVector; Entry?: GLuaVector;
+    Jump: boolean; Duck: boolean; Use: boolean; Stuck: boolean; Pick?: MoveOption; Unreachable?: boolean; Precision?: boolean;
+    Blocker?: ZPServerPlayer; Obstruction?: GLuaEntity; Controller?: string;
+    Probe?: import("./sv_bot_motion_actions").BlockedProbe; SupportProbe?: import("./sv_bot_precision_support").BlockedSupport;
+}
 export class BotNavigator {
     private path: NavStep[] = [];
     private lastGoal: GLuaVector | undefined;
@@ -123,8 +128,12 @@ export class BotNavigator {
         }
         const area = navmesh.IsLoaded() ? routing.floorArea(goal, 400, state.Mode === "water" ? 1000 : 64) : undefined;
         const changedGoal = !this.lastGoal || this.lastGoal.DistToSqr(goal) > 10000 || Math.abs(this.lastGoal.z - goal.z) > 32 || this.goalArea !== (area?.GetID() ?? 0);
-        if (changedGoal) this.failedPlans = 0;
-        if (!(this.drop.Active() && state.Mode === "air") && (changedGoal || (now >= this.nextPath && this.path.length === 0))) {
+        const activeStep = this.path[0];
+        const fellBelowRoute = state.Mode === "ground" && activeStep?.Source && activeStep.Area &&
+            position.z + 64 < Math.min(activeStep.Source.GetClosestPointOnArea(position).z, activeStep.Area.GetClosestPointOnArea(position).z);
+        if (fellBelowRoute) learner?.Cancel("fell_below_route");
+        if (changedGoal || fellBelowRoute) this.failedPlans = 0;
+        if (!(this.drop.Active() && state.Mode === "air") && (changedGoal || fellBelowRoute || (now >= this.nextPath && this.path.length === 0))) {
             for (const [key, until] of this.blockedEdges) if (now >= until) this.blockedEdges.delete(key);
             const route = routing.findPath(ply, goal, state, (from, to, distance) => this.blockedEdges.has(from + ">" + to) ? Infinity : learner?.Cost(state.Key + ":" + from + ">" + to, distance, state.Speed) ?? 1,
                 position, passagePolicy);
@@ -224,6 +233,8 @@ export class BotNavigator {
             if (pace !== undefined) for (const option of surface.Options) option.SpeedLimit = pace;
         }
         result.Waypoint = target;
+        const crossingEntry = precision?.Entry ?? checkpoint?.Entry;
+        if (crossingEntry) result.Entry = crossingEntry;
         const frame = this.Frame(ply, step, requested, state, surface.Dynamic, surface.Obstacle, target);
         const controller = precision ? "precision" : descent ? "descent" : checkpoint ? "ground_transition" : step.Ladder ? "ladder" : state.Mode === "water" ? "water" : undefined;
         if (controller) result.Controller = controller;

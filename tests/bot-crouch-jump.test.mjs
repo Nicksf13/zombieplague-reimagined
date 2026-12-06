@@ -96,6 +96,20 @@ test("navmesh routing considers live crouch reach and still rejects a higher dis
     assert(routing.findPath(bot,b.center,physical.physics(bot),function() return 1 end).Kind=="unreachable")
 `));
 
+test("a crouch-marked upper ledge accepts a standing launch when the takeoff has headroom", () => run(setup + `
+    loaded=true; height=32
+    local source,ledge=newArea(39,0),newArea(835,80,0,height)
+    source.adjacent={ledge}
+    function ledge:HasAttributes(flag) return flag==NAV_MESH_CROUCH end
+    local Navigator=include("sv_bot_navigation.lua").BotNavigator
+    local control=construct(Navigator):Steer(bot,ledge.center,now)
+    assert(control.Pick and control.Pick.Action=="jumpduck" and control.Jump and not control.Duck,
+        "the crouch attribute applies at entry and still permits a clear standing takeoff")
+    ceiling=76
+    control=construct(Navigator):Steer(bot,ledge.center,now)
+    assert(not control.Jump,"blocked takeoff headroom still prevents the jump")
+`));
+
 test("crouch jump estimates require an observed crossing and preserve previous stored actions", () => run(setup + `
     local memory=ZPBotMotionProtocol.Empty()
     memory.Estimates["old:jump"]={Value=0.2,Samples=3}

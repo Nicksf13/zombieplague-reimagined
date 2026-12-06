@@ -46,13 +46,7 @@ declare namespace net {
 }
 type ZPWeaponSearchEntry = ZPTextEntry;
 type ZPWeaponFamilyCombo = ZPMenuComboBox<ZPWeaponFamilyFilter>;
-interface ZPWeaponRememberCheckbox extends GLuaPanel {
-    SetChecked(this: ZPWeaponRememberCheckbox, checked: boolean): void;
-    SetTextColor(this: ZPWeaponRememberCheckbox, color: GLuaColor): void;
-    OnChange?: (this: ZPWeaponRememberCheckbox, checked: boolean) => void;
-}
 /** @noSelf */
 declare namespace vgui {
     function Create<T = ZPWeaponFamilyFilter>(name: "DComboBox", parent?: GLuaPanel): ZPMenuComboBox<T>;
-    function Create(name: "DCheckBoxLabel", parent?: GLuaPanel): ZPWeaponRememberCheckbox;
 }

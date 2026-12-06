@@ -55,7 +55,6 @@ AddCSLuaFile("cl_player.lua");
 AddCSLuaFile("cl_special_aura.lua");
 AddCSLuaFile("cl_model_shell.lua");
 AddCSLuaFile("cl_frozen_shell.lua");
-AddCSLuaFile("grenade_presentation.lua");
 AddCSLuaFile("weapon_elemental_grenade.lua");
 AddCSLuaFile("cl_grenade_identity.lua");
 AddCSLuaFile("sh_dance.lua");

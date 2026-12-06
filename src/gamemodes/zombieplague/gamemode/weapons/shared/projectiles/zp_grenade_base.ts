@@ -76,7 +76,10 @@ ENT.OnRemove = function (): void {
     if (this.Trail && IsValid(this.Trail)) this.Trail.Remove();
 };
 if (CLIENT) {
-    const presentation = include("zombieplague/gamemode/grenade_presentation.lua") as typeof import("../grenade_presentation");
     ENT.RenderGroup = RENDERGROUP_BOTH;
-    ENT.DrawTranslucent = function (): void { presentation.drawPlasma(this); };
+    ENT.DrawTranslucent = function (): void {
+        const color = this.GetPlasmaColor();
+        if (color) ZPModelShell.Draw(this, color, 1.15);
+        else ZPModelShell.Forget(this);
+    };
 }
