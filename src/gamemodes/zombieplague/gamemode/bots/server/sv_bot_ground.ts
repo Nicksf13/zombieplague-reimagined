@@ -1,10 +1,10 @@
 import type { NavStep } from "./sv_bot_pathfinding";
 
 interface GroundPassage { From: number; To: number; Align: GLuaVector; Enter: GLuaVector; Crossing: boolean; }
-export interface GroundControl { Target: GLuaVector; SpeedLimit: number; Phase: "align" | "cross"; }
+export interface GroundControl { Target: GLuaVector; Entry: GLuaVector; SpeedLimit: number; Phase: "align" | "cross"; }
 interface GroundContract {
     Reset(): void;
-    Control(ply: ZPServerPlayer, step: NavStep, width: number, speed: number, activate: boolean, tolerance?: number): GroundControl | undefined;
+    Control(ply: ZPServerPlayer, step: NavStep, width: number, speed: number, activate: boolean, tolerance?: number, maxGap?: number): GroundControl | undefined;
 }
 
 // Used when center-to-center steering loses the floor on a narrow connected surface.
@@ -14,9 +14,9 @@ export class BotGroundTraversal implements GroundContract {
 
     Reset(): void { this.passage = undefined; }
 
-    private Passage(ply: ZPServerPlayer, step: NavStep, width: number): GroundPassage | undefined {
+    private Passage(ply: ZPServerPlayer, step: NavStep, width: number, maxGap: number): GroundPassage | undefined {
         const source = step.Source, area = step.Area;
-        if (!source || !area || step.Ladder) return;
+        if (!source || !area || step.From === step.To || step.Ladder) return;
         const low = source.GetClosestPointOnArea(Vector(-1e7, -1e7, 0)), high = source.GetClosestPointOnArea(Vector(1e7, 1e7, 0));
         const otherLow = area.GetClosestPointOnArea(Vector(-1e7, -1e7, 0)), otherHigh = area.GetClosestPointOnArea(Vector(1e7, 1e7, 0));
         const position = ply.GetPos(), margin = width / 2 + 8;
@@ -27,7 +27,8 @@ export class BotGroundTraversal implements GroundContract {
             { X: false, Direction: -1, Exit: low.y, Entry: otherHigh.y },
         ];
         for (const side of sides) {
-            if (Math.abs(side.Entry - side.Exit) > 4) continue;
+            const gap = (side.Entry - side.Exit) * side.Direction;
+            if (gap < -4 || gap > maxGap) continue;
             const start = Math.max(side.X ? low.y : low.x, side.X ? otherLow.y : otherLow.x);
             const end = Math.min(side.X ? high.y : high.x, side.X ? otherHigh.y : otherHigh.x);
             if (end - start <= 1) continue;
@@ -43,9 +44,9 @@ export class BotGroundTraversal implements GroundContract {
         }
     }
 
-    Control(ply: ZPServerPlayer, step: NavStep, width: number, speed: number, activate: boolean, tolerance = 12): GroundControl | undefined {
+    Control(ply: ZPServerPlayer, step: NavStep, width: number, speed: number, activate: boolean, tolerance = 12, maxGap = 4): GroundControl | undefined {
         if (this.passage?.From !== step.From || this.passage.To !== step.To) this.Reset();
-        if (!this.passage && activate) this.passage = this.Passage(ply, step, width);
+        if (!this.passage && activate) this.passage = this.Passage(ply, step, width, maxGap);
         const passage = this.passage;
         if (!passage) return;
         const position = ply.GetPos();
@@ -53,7 +54,7 @@ export class BotGroundTraversal implements GroundContract {
         // Nav surfaces can sit slightly below the actual floor; planar alignment must remain reachable.
         if (!passage.Crossing && dx * dx + dy * dy <= tolerance * tolerance && Math.abs(position.z - passage.Align.z) <= 24) passage.Crossing = true;
         const target = passage.Crossing ? passage.Enter : passage.Align;
-        return { Target: target, SpeedLimit: Math.min(speed, Math.max(8, Math.sqrt(position.DistToSqr(target)) / 0.25)),
+        return { Target: target, Entry: passage.Enter, SpeedLimit: Math.min(speed, Math.max(8, Math.sqrt(position.DistToSqr(target)) / 0.25)),
             Phase: passage.Crossing ? "cross" : "align" };
     }
 }

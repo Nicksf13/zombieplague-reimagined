@@ -54,8 +54,10 @@ export class ExtraItemsManager implements ZPServerExtraItemsManager {
         else if (ply.GetAmmoPacks() < item.Price) {
             phrase = "ExtraItemEnought"; result = "insufficient";
         }
+        else if (item.OnBuy(ply) === false) {
+            phrase = "ExtraItemCantBuy"; result = "restricted";
+        }
         else {
-            item.OnBuy(ply);
             if (item.RemoveFunction)
                 this.PostRoundEvents.push(item.RemoveFunction);
             if (item.BuySounds) {

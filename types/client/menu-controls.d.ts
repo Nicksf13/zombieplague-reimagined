@@ -14,6 +14,17 @@ interface ZPThemedComboBox extends ZPMenuControlLabel {
     IsMenuOpen(this: ZPThemedComboBox): boolean;
     OnMenuOpened?: (this: ZPThemedComboBox, menu: ZPMenuControlPopup) => void;
 }
+interface ZPMenuCheckBoxButton extends GLuaPanel {
+    HasFocus(this: ZPMenuCheckBoxButton): boolean;
+}
+interface ZPMenuCheckBoxLabel extends GLuaPanel {
+    Button: ZPMenuCheckBoxButton;
+    Label: ZPMenuControlLabel;
+    GetChecked(this: ZPMenuCheckBoxLabel): boolean;
+    SetChecked(this: ZPMenuCheckBoxLabel, checked: boolean): void;
+    SetTextColor(this: ZPMenuCheckBoxLabel, color: GLuaColor): void;
+    OnChange?: (this: ZPMenuCheckBoxLabel, checked: boolean) => void;
+}
 interface ZPMenuControls {
     CloseButton(this: void, button: GLuaPanel, palette: ZPThemePalette, square: boolean): void;
     FitText(this: void, text: string, width: number, font?: string): string;
@@ -22,6 +33,7 @@ interface ZPMenuControls {
     ScrollPanel(this: void, panel: ZPMenuScrollPanel, palette: ZPThemePalette, square: boolean): void;
     TextEntry(this: void, entry: ZPTextEntry, palette: ZPThemePalette, square: boolean): void;
     ComboBox(this: void, combo: ZPThemedComboBox, palette: ZPThemePalette, square: boolean): void;
+    CheckBoxLabel(this: void, checkbox: ZPMenuCheckBoxLabel, palette: ZPThemePalette, square: boolean): void;
 }
 interface ZPMenuScrollBar extends GLuaPanel {
     SetWide(this: ZPMenuScrollBar, width: number): void;
@@ -29,7 +41,10 @@ interface ZPMenuScrollBar extends GLuaPanel {
 }
 interface ZPMenuScrollPanel extends GLuaPanel { GetVBar(this: ZPMenuScrollPanel): ZPMenuScrollBar; }
 /** @noSelf */
-declare namespace vgui { function Create(name: "DScrollPanel", parent?: GLuaPanel): ZPMenuScrollPanel; }
+declare namespace vgui {
+    function Create(name: "DScrollPanel", parent?: GLuaPanel): ZPMenuScrollPanel;
+    function Create(name: "DCheckBoxLabel", parent?: GLuaPanel): ZPMenuCheckBoxLabel;
+}
 interface ZPMenuComboBox<T> extends ZPThemedComboBox {
     Clear(this: ZPMenuComboBox<T>): void;
     AddChoice(this: ZPMenuComboBox<T>, text: string, data: T): number;

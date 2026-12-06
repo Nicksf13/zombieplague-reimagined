@@ -1,20 +1,18 @@
+const { giveGrenade } = include("zombieplague/gamemode/sv_grenade_inventory.lua") as typeof import("../../weapons/server/grenades/sv_grenade_inventory");
+
 export default new ExtraItemDefinition({
     ID: "ZPInfectionBomb",
     Name: "ExtraItemInfectionBombName",
-    Price: 7,
+    Price: 10,
     Type: ITEM_ZOMBIE,
     OnBuy: function (this: ZPExtraItem, ply: ZPServerPlayer) {
-        let Weap = ply.GetWeapon(INFECTION_BOMB);
-        if (IsValid(Weap)) {
-            ply.GiveAmmo(1, Weap.GetPrimaryAmmoType(), true);
-        }
-        else {
-            ply.GiveZombieAllowedWeapon(INFECTION_BOMB);
-        }
+        if (!giveGrenade(ply, INFECTION_BOMB, true)) return false;
+        ply.SelectWeapon(INFECTION_BOMB);
+        return true;
     },
     CanBuy: function (this: ZPExtraItem, ply: ZPServerPlayer) {
-        let InfectionBomb = ply.GetWeapon(INFECTION_BOMB);
-        return ((((RoundManager as ZPServerRoundManager).IsPlayingRound() && (!(RoundManager as ZPServerRoundManager).IsSpecialRound())) && ply.Alive()) && ((!IsValid(InfectionBomb)) || (IsValid(InfectionBomb) && (InfectionBomb.Clip1() < 1))));
+        const round = RoundManager as ZPServerRoundManager;
+        return ply.Alive() && round.IsPlayingRound() && !round.IsSpecialRound();
     },
 });
 

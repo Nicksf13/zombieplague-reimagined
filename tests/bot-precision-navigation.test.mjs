@@ -139,6 +139,54 @@ test("a grounded hull overlapping a beam can recenter even when its origin is ou
     assert(not steer().Pick,"a missing destination floor must still reject recovery")
 `));
 
+test("a landing on the edge of a thin canals railing recenters onto the destination area", () => run(precisionSetup + `
+    areas={}
+    local platform=rectangle(877,275,350,-1100,-1050)
+    local rail=rectangle(863,321,1090,-1027.95,-1024.72)
+    local closest=platform.GetClosestPointOnArea
+    platform.center.z=-40; platform.adjacent={rail}
+    function platform:GetClosestPointOnArea(p)
+        local point=closest(self,p); point.z=-40; return point
+    end
+    floorOverride=function(p) return p.x>=321 and p.x<=1090 and p.y>=-1028 and p.y<=-1024 end
+    hullOverride=function(o)
+        local support=o.maxs.z==0 and o.start.x>=321 and o.start.x<=1090 and
+            o.start.y+o.maxs.y>=-1028 and o.start.y+o.mins.y<=-1024
+        return {Hit=support,Entity=emptyEntity,HitPos=Vector(o.start.x,o.start.y,0),HitNormal=Vector(0,0,1)}
+    end
+    local goal=Vector(706,-1026,0)
+    bot.position=platform.center
+    navigator:Steer(bot,goal,now)
+    bot.position=Vector(580,-1037.93,0); now=10.2
+    local control=navigator:Steer(bot,goal,now)
+    assert(control.Pick and control.Pick.EdgeRecovery and control.Position.x==580 and math.abs(control.Position.y+1026)<1,
+        "recover inward onto the rail already supporting the player's hull")
+    local move=input(control)
+    assert(move.y>0 and math.abs(move.x)<0.001,"the motor must permit the same grounded correction")
+    bot.position=control.Position; now=10.4
+    control=navigator:Steer(bot,goal,now)
+    assert(control.Pick and input(control).x>0,"the four-unit rail must remain walkable after recentering")
+`));
+
+test("precision crosses a small gap in nav coverage only when the floor continues", () => run(precisionSetup + `
+    local left=rectangle(124,-100,-50,-375,-225)
+    local right=rectangle(778,-25,50,-425,-250)
+    local step={From=124,To=778,Source=left,Area=right,Position=right.center}
+    floorOverride=function() return true end
+    bot.position=Vector(-75,-337.5,0)
+    local control=precision:Control(bot,step,physics(bot),false,now)
+    assert(control.Phase=="cross" and right:Contains(control.Target),"align once and keep crossing a supported seam")
+    bot.position=Vector(-51,-337.5,0); now=10.2
+    control=precision:Control(bot,step,physics(bot),false,now)
+    local pick=control.Surface.Options[1]
+    assert(control.Phase=="cross" and pick and pick.Position.x>-25,"do not turn back at the edge of the nav rectangle")
+    floorOverride=function(p) return p.x<=-46 or p.x>=-35 end
+    local move=input({Pick=pick,Position=pick.Position,Duck=false})
+    assert(move.x==0,"a support gap must also stop an already planned command")
+    now=10.4; control=precision:Control(bot,step,physics(bot),false,now)
+    assert(#control.Surface.Options==0 and control.Surface.Ground,"an actual gap still blocks walking")
+`));
+
 test("physical floor probes anticipate narrowing even when the nav area itself is wide", () => run(precisionSetup + `
     local wide=rectangle(4,600,900,-100,100); bot.position=Vector(700,0,0)
     floorOverride=function(p) return p.x<716 or math.abs(p.y)<=8 end

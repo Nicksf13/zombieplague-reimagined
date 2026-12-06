@@ -1,10 +1,13 @@
 export {};
 hook.Add("ZPDamageAttackerIsPlayer", "HandlePlayerDamage", (attacker, target, damage) => {
-    let multiplier = WeaponManager.GetWeaponMultiplier(damage.GetInflictor().GetClass());
-    if (multiplier === undefined && attacker.Alive() && IsValid(attacker.GetActiveWeapon()))
-        multiplier = WeaponManager.GetWeaponMultiplier(attacker.GetActiveWeapon().GetClass());
-    damage.ScaleDamage(multiplier ?? 1);
-    damage.ScaleDamage(attacker.GetDamageAmplifier());
+    // Grenade burning has a server-owned DPS budget, independent of the thrower's current gun.
+    if (!ZPElementalGrenades.IsBurnDamage(damage)) {
+        let multiplier = WeaponManager.GetWeaponMultiplier(damage.GetInflictor().GetClass());
+        if (multiplier === undefined && attacker.Alive() && IsValid(attacker.GetActiveWeapon()))
+            multiplier = WeaponManager.GetWeaponMultiplier(attacker.GetActiveWeapon().GetClass());
+        damage.ScaleDamage(multiplier ?? 1);
+        damage.ScaleDamage(attacker.GetDamageAmplifier());
+    }
     if (target.IsPlayer())
         hook.Call(attacker.IsZombie() ? "ZPZombieInflictedDamageOnPlayer" : "ZPHumanInflictedDamageOnPlayer", GAMEMODE, attacker, target, damage);
     else

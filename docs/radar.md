@@ -23,7 +23,8 @@ death, spawn, team change, round end, disconnect, or a radar mode change. Anothe
 scan may be purchased after the previous one ends. Purchases cannot stack.
 
 The personal Settings menu offers Show radar (`zp_radar_show`, saved locally).
-This only controls drawing; hiding the HUD does not pause a purchased scan.
+An active purchased scan displays the radar until its server deadline. After
+expiry or cancellation, the HUD follows the saved preference again.
 Spectators do not receive radar contacts or scans.
 The separate [spectator overview](spectator-overview.md) reuses map images and
 floor metadata with its own server-authorized observer position updates.

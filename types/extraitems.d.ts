@@ -4,7 +4,8 @@ interface ZPRegisteredExtraItem extends ZPExtraItem {
     ID: string;
     Name: string;
     Price: number;
-    OnBuy(this: ZPExtraItem, ply: ZPServerPlayer): void;
+    /** Return false if delivery fails and the purchase should not be charged. */
+    OnBuy(this: ZPExtraItem, ply: ZPServerPlayer): boolean | void;
 }
 interface ZPServerExtraItemsManager {
     ZombiesExtraItems: ZPRegisteredExtraItem[];

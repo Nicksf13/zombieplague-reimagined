@@ -42,21 +42,23 @@ test("human and zombie classes use the former normal speed for sprinting and the
     assert(ClassManager:GetZombieClass("DefaultZombie").RunSpeed==290)
 `));
 
-test("text backend handles missing and corrupt balances and writes exact SteamID64 paths", () => run(`
+test("text bank reads legacy balances and gives the new SteamID64 path precedence after saving", () => run(`
     Bank={}
-    local contents,stored
-    file.Exists=function() return false end
-    file.CreateDir=function(path) assert(path=="zombie_plague") end
-    file.Read=function(path) assert(path=="zombie_plague/76561198012345678.txt"); return contents end
-    file.Write=function(path,value) stored={path,value} end
+    local legacyPath="zombie_plague/76561198012345678.txt"
+    local currentPath="zombieplague/bank/76561198012345678.txt"
+    local files={}
+    file.CreateDir=function(path) assert(path=="zombieplague/bank") end
+    file.Read=function(path) assert(path==currentPath or path==legacyPath); return files[path] end
+    file.Write=function(path,value) assert(path==currentPath); files[path]=value end
     include("bankstorage/text.lua")
     local storage=Bank.BankStorageSource
     local ply={SteamID64=function() return "76561198012345678" end}
     storage:Init(); assert(storage:GetPlayerAmmopacks(ply)==0)
-    contents="invalid"; assert(storage:GetPlayerAmmopacks(ply)==0)
-    contents="123"; assert(storage:GetPlayerAmmopacks(ply)==123)
-    storage.Save(ply:SteamID64(),123)
-    assert(stored[1]=="zombie_plague/76561198012345678.txt" and stored[2]=="123")
+    files[legacyPath]="invalid"; assert(storage:GetPlayerAmmopacks(ply)==0)
+    files[legacyPath]="123"; assert(storage:GetPlayerAmmopacks(ply)==123)
+    storage.Save(ply:SteamID64(),0)
+    assert(files[currentPath]=="0" and files[legacyPath]=="123" and storage:GetPlayerAmmopacks(ply)==0)
+    files[currentPath]="invalid"; assert(storage:GetPlayerAmmopacks(ply)==0)
 `));
 
 test("extra item loader, purchase checks and end-round cleanup use the public contracts", () => run(`

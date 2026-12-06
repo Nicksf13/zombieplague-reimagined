@@ -10,15 +10,15 @@ Initial and training spectators without a death timestamp can enter immediately.
 `zp_overview` in the client console, or `/overview` in chat, toggles the same mode.
 These commands accept no arguments, require a valid player, and are rate limited.
 Click a player marker to follow that player in first person. Use the jump binding
-or the close button to return to a native camera. Movement and attack commands
-are suppressed while interacting with the map and briefly after a close click.
+to return to a native camera. Movement and attack commands are suppressed while
+interacting with the map and briefly after a request to change the view.
 
 The map shows names, team colors, facing direction, and the existing localized S
 and N markers for Survivor and Nemesis. The floor selector defaults to the full
 overview and can show any installed floor. Markers on other floors retain their
-positions and use height indicators and reduced opacity. The selector, its popup,
-and the close control use the current theme, including addon palettes. Changing
-theme or resolution rebuilds the presentation.
+positions and use height indicators and reduced opacity. The selector and its popup
+use the current theme, including addon palettes. Changing theme or resolution
+rebuilds the presentation.
 
 ## Server authority and lifecycle
 

@@ -35,6 +35,7 @@ draw.NoTexture=function() end
 draw.RoundedBox=function(radius,x,y,w,h,color) boxes[#boxes+1]={Radius=radius,Color=color} end
 draw.DrawText=function(text) texts[text]=true end
 function panelMeta:LocalCursorPos() return self.cursorX or 0,self.cursorY or 0 end
+function panelMeta:ShowCloseButton(enabled) self.closeButton=enabled end
 language.GetPhrase=function(key) if key=="zombieplague.radarlevel" then return "Floor %d / %d" end
     if key=="zombieplague.overviewhelp" then return "Change view: %s" end;return key end
 include("sh_radar_rules.lua");include("sh_spectator_protocol.lua");include("cl_menu_controls.lua")
@@ -54,6 +55,7 @@ test("overview uses an opaque full-screen map, themed floor selector and live ma
     local data=packet();data.Contacts[1].Role="survivor";data.Contacts[2].Role="nemesis";data.Contacts[2].Team=TEAM_ZOMBIES
     receive(data);assert(ZPSpectatorOverview:IsOpen())
     local frame=panel("DFrame");assert(frame.w==1280 and frame.h==720 and frame.keyboard==false)
+    assert(frame.closeButton==false and not panel("DButton"),"The full-screen spectator view has no close control")
     local combo=panel("DComboBox");assert(#combo.choices==3 and not combo.sorted and combo.OnMenuOpened)
     local map=mapPanel();map.cursorX=map.w/2;map.cursorY=map.h/2;paintAll()
     assert(boxes[1].Color.a==255 and images[#images]=="map.png")
@@ -71,7 +73,7 @@ test("jump binding closes the overview and commands cannot move or attack throug
     assert(not bind(viewer,"+jump",false));assert(not bind(viewer,"+attack",true))
     assert(bind(viewer,"+jump",true)==true and sent[2]==0)
     local closed=packet();closed.Active=false;closed.Contacts={};receive(closed)
-    command.buttons=false;hooks.CreateMove.ZPSpectatorOverview(command);assert(command.buttons,"The close click cannot fire an engine action")
+    command.buttons=false;hooks.CreateMove.ZPSpectatorOverview(command);assert(command.buttons,"Changing view cannot fire an engine action")
     now=11;command.buttons=false;hooks.CreateMove.ZPSpectatorOverview(command);assert(not command.buttons)
 `));
 

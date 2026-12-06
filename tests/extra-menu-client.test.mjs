@@ -2,7 +2,7 @@ import test from "node:test";
 import { run } from "./helpers/lua-runtime.mjs";
 import { extraClientSetup } from "./helpers/extra-menu.mjs";
 
-test("F4 extra items show themed prices and availability and keep the shop open after purchase", () => run(extraClientSetup + `
+test("F4 extra items show themed prices and availability and close after a confirmed purchase", () => run(extraClientSetup + `
     for _,theme in ipairs({"classic","hl2","cs16"}) do
         ZPThemes:UseTheme(theme); ZPMainMenu:Open(); ZPMainMenu:Activate("extras")
         assert(ZPExtraMenu:GetState().Open and not ZPMainMenu:GetState().Open)
@@ -20,9 +20,9 @@ test("F4 extra items show themed prices and availability and keep the shop open 
         assert(ZPExtraMenu:GetState().Pending and not extraCards()[1]:IsEnabled())
         ZPExtraMenu:Buy("ZPArmor"); assert(requests==before+1)
         extraSnapshot.Balance=8; extraSnapshot.Entries[1].Availability="insufficient"; extraReply(id,"bought")
-        assert(ZPExtraMenu:GetState().Open and not ZPExtraMenu:GetState().Pending and ZPExtraMenu:GetState().Snapshot.Balance==8)
-        assert(ZPExtraMenu:GetState().Feedback=="zombieplague.extramenubought" and not extraCards()[1]:IsEnabled())
-        ZPExtraMenu:Close(); assert(frame.removed)
+        assert(not ZPExtraMenu:GetState().Open and not ZPExtraMenu:GetState().Pending and ZPExtraMenu:GetState().Snapshot.Balance==8)
+        assert(frame.removed and not extraFrame())
+        hooks.Think.ZPExtraMenuController(); assert(requests==before+1)
     end
 `));
 
@@ -42,7 +42,7 @@ test("the shop exposes only the local team with no category tabs and rejects sta
     extraReply(2,"restricted"); assert(ZPExtraMenu:GetState().Open and not ZPExtraMenu:GetState().Pending)
 `));
 
-test("team-changing purchases and periodic updates follow the authoritative catalog", () => run(extraClientSetup + `
+test("reopening after a team-changing purchase shows the new team's catalog", () => run(extraClientSetup + `
     ZPExtraMenu:Open(); extraReply(1)
     extraSnapshot.Entries[2].Availability="available"
     ZPExtraMenu:Refresh(); extraReply(2)
@@ -50,13 +50,15 @@ test("team-changing purchases and periodic updates follow the authoritative cata
     viewer.team=TEAM_ZOMBIES; viewer.human=false
     extraSnapshot.Team="zombie"; extraSnapshot.Entries[3].Availability="available"
     extraReply(3,"bought")
-    assert(ZPExtraMenu:GetState().Kind=="zombie" and extraCards()[1]:IsEnabled())
-    local before=requests; now=11.9; hooks.Think.ZPExtraMenuController(); assert(requests==before)
-    now=12; hooks.Think.ZPExtraMenuController()
+    assert(not ZPExtraMenu:GetState().Open and ZPExtraMenu:GetState().Kind=="zombie")
+    local before=requests; now=12; hooks.Think.ZPExtraMenuController(); assert(requests==before)
+    ZPExtraMenu:Open()
     assert(requests==before+1 and sent[1]=="ZPExtraMenuCatalog")
-    hooks.Think.ZPExtraMenuController(); assert(requests==before+1)
+    extraReply(4)
+    assert(#extraCards()==1 and extraCards()[1]:IsEnabled())
     viewer.alive=false; extraSnapshot.Alive=false; extraSnapshot.Entries[3].Availability="not_alive"
-    extraReply(4); assert(not extraCards()[1]:IsEnabled())
+    now=14; hooks.Think.ZPExtraMenuController(); assert(requests==before+2)
+    extraReply(5); assert(not extraCards()[1]:IsEnabled())
 `));
 
 test("theme and submenu changes preserve pending requests without reopening the shop", () => run(extraClientSetup + `

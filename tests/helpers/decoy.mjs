@@ -8,12 +8,18 @@ ACT_VM_THROW,PLAYER_ATTACK1=4,5
 IsValid=function(value) return type(value)=="table" and not value.removed end
 IsFirstTimePredicted=function() return true end
 local deferred,effects,projectiles,sprites={},{},{},{}
+local modeNotices={}
+SendPopupMessage=function(_,message) modeNotices[#modeNotices+1]=message end
+SendSound=function() end
 math.Rand=function(min,max) return (min+max)/2 end
 ParticleEffectManager={EmitParticleEffect=function(_,packet) sprites[#sprites+1]=packet end}
 timer.Simple=function(_,callback) deferred[#deferred+1]=callback end
 timer.Remove=function(name) timers[name]=nil end
 local blocked,badPhysics,createFailure=false,false,false
 util.TraceHull=function(options) return {HitPos=options.endpos,StartSolid=blocked} end
+util.SpriteTrail=function(_,_,color)
+    return {color=color,Remove=function(self) self.removed=true end}
+end
 function Angle(p,y,r) return {p=p,y=y,r=r} end
 function EffectData()
     return {SetOrigin=function(self,p) self.position=p end,SetAngles=function(self,a) self.angle=a end,
@@ -27,9 +33,11 @@ function weaponEngine:GetOwner() return self.Owner end
 function weaponEngine:GetTable() return self.fields or {} end
 function weaponEngine:GetPrimaryAmmoType() return self.ammo or 1 end
 function weaponEngine:Clip1() return self.clip or 1 end
+function weaponEngine:SetClip1(count) self.clip=count end
 function weaponEngine:CanPrimaryAttack() return self:Clip1()>0 end
 function weaponEngine:TakePrimaryAmmo(count) self.clip=self:Clip1()-count; self.consumed=(self.consumed or 0)+count end
 function weaponEngine:SetNextPrimaryFire(value) self.nextShot=value end
+function weaponEngine:SetNextSecondaryFire(value) self.nextMode=value end
 function weaponEngine:SendWeaponAnim(value) self.animation=value end
 function weaponEngine:SetHoldType(value) self.hold=value end
 function weaponEngine:EmitSound(value) self.sounds=self.sounds or {}; self.sounds[#self.sounds+1]=value end
@@ -58,6 +66,7 @@ local function prepare(ply)
     function ply:EyePos() return Vector(self.position.x,self.position.y,self.position.z+64) end
     function ply:GetVelocity() return Vector(10,0,0) end
     function ply:IsFrozen() return self.frozen or false end
+    function ply:IsHuman() return self.team==TEAM_HUMANS end
     function ply:SetAnimation(value) self.animation=value end
     return ply
 end
@@ -73,6 +82,8 @@ function entityEngine:PhysicsInit() end
 function entityEngine:SetMoveType() end
 function entityEngine:SetSolid() end
 function entityEngine:PhysWake() end
+function entityEngine:SetNWFloat(key,value) self.nw[key]=value end
+function entityEngine:SetNWVector(key,value) self.nw[key]=value end
 function entityEngine:EmitSound(sound) self.sounds[#self.sounds+1]=sound end
 function entityEngine:GetPhysicsObject()
     if badPhysics then return nil end
@@ -95,14 +106,13 @@ ARM_ON_HIT_MODE=armingMode
 local projectile=ENT
 ents={Create=function(class)
     if createFailure then return nil end
-    local entity=setmetatable({id=200+#projectiles,sounds={}},{__index=projectile})
+    local entity=setmetatable({id=200+#projectiles,sounds={},nw={}},{__index=projectile})
     projectiles[#projectiles+1]=entity; return entity
 end}
 include("sv_decoy.lua")
 local function advance(time) now=time; timers.ZPDecoys[2](); tick(time) end
-local function arm(entity)
-    entity:PhysicsCollide({},{}); local callback=timers[entity.Timer][2]
-    advance(now+0.75); callback(); advance(now)
+local function impact(entity)
+    entity:PhysicsCollide({},{}); advance(now)
 end
 local function launch(ply)
     ZPDecoy:Give(ply); local weapon=ply.held; weapon:PrimaryAttack()

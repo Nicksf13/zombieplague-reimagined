@@ -15,7 +15,8 @@ const rules: readonly ActionRule[] = [
     { Action: "jumpduck", Rotation: 0, Jump: true, Duck: true },
 ];
 export function options(ply: ZPServerPlayer, target: GLuaVector, physics: MotionPhysics, recovery: boolean, jumpRequired: boolean,
-    duckRequired: boolean, sprintPreferred: boolean, ladderAim?: GLuaVector, controlledDrop = false, precisionSpeed?: number, edgeRecovery = false): MotionSurface {
+    duckRequired: boolean, sprintPreferred: boolean, ladderAim?: GLuaVector, controlledDrop = false, precisionSpeed?: number,
+    edgeRecovery = false, supportMargin = 3): MotionSurface {
     const result: MotionSurface = { Options: [], Dynamic: false, Obstacle: false, Ground: false }, position = ply.GetPos();
     const dx = target.x - position.x, dy = target.y - position.y, length = Math.max(1, Math.sqrt(dx * dx + dy * dy));
     const [mins, maxs] = ply.GetHull(), [duckMins, duckMaxs] = ply.GetHullDuck();
@@ -36,7 +37,7 @@ export function options(ply: ZPServerPlayer, target: GLuaVector, physics: Motion
         if (rule.Sprint && (physics.Run <= physics.Speed || (drain && ply.GetBreath() < Math.max(10, ply.GetMaxBreath() * 0.2)))) continue;
         if (duckRequired && !rule.Duck && !climbing && !ladderAim) continue;
         const crouchJump = rule.Action === "jumpduck";
-        if (crouchJump && (physics.CrouchLift <= 0 || (duckRequired && physics.Mode === "ground"))) continue;
+        if (crouchJump && (physics.CrouchLift <= 0 || (duckRequired && !jumpRequired && physics.Mode === "ground"))) continue;
         const x = dx / length * Math.cos(rule.Rotation) - dy / length * Math.sin(rule.Rotation);
         const y = dx / length * Math.sin(rule.Rotation) + dy / length * Math.cos(rule.Rotation);
         const stride = precisionSpeed !== undefined ? Math.min(32, Math.max(4, precisionSpeed * 0.25), length) : rule.Rotation === 0 ? Math.min(48, length) : 48;
@@ -73,8 +74,8 @@ export function options(ply: ZPServerPlayer, target: GLuaVector, physics: Motion
             // Project its height over that same distance, including shortened player-clearance sweeps.
             const advance = Math.sqrt((ahead.x - position.x) ** 2 + (ahead.y - position.y) ** 2);
             const height = position.z + (target.z - position.z) * Math.min(1, advance / length);
-            if (!supported(ply, position, Vector(ahead.x, ahead.y, height), probe => { result.SupportProbe = probe; }) &&
-                !(edgeRecovery && supportedOnHull(ply, position, target, target, rule.Duck === true))) { result.Ground = true; continue; }
+            if (!supported(ply, position, Vector(ahead.x, ahead.y, height), probe => { result.SupportProbe = probe; }, supportMargin) &&
+                !(edgeRecovery && supportedOnHull(ply, position, target, target, rule.Duck === true, supportMargin))) { result.Ground = true; continue; }
         }
         else if (!water && !climbing && !ladderAim && !controlledDrop) {
             const drop = physics.Mode === "air" ? Math.min(256, Math.max(80, physics.Jump * physics.Jump / (2 * physics.Gravity) + 24)) : 80;
@@ -93,7 +94,9 @@ export function options(ply: ZPServerPlayer, target: GLuaVector, physics: Motion
         const choice: MoveOption = { Action: rule.Action, Position: ahead, Jump: rule.Jump === true && physics.Mode === "ground",
             Duck: rule.Duck === true && (!crouchJump || physics.Mode === "air"), Sprint: rule.Sprint === true, Preference: preference, Keys: 0 };
         if (choice.Jump) choice.JumpReason = jumpRequired ? "traversal" : "obstacle";
-        if (precisionSpeed !== undefined) { choice.Position = target; choice.SpeedLimit = precisionSpeed; choice.Precision = true; }
+        if (precisionSpeed !== undefined) {
+            choice.Position = target; choice.SpeedLimit = precisionSpeed; choice.Precision = true; choice.SupportMargin = supportMargin;
+        }
         if (edgeRecovery) choice.EdgeRecovery = true;
         if (climbing || ladderAim) { choice.Action = "climb"; choice.Aim = ladderAim ?? Vector(target.x, target.y, target.z + 64); choice.Preference = 0.7; choice.Duck = duckRequired; }
         result.Options.push(choice);

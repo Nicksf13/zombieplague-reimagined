@@ -1,6 +1,6 @@
 interface ZPDecoyService {
     CanBuy(this: ZPDecoyService, player: ZPServerPlayer): boolean;
-    Give(this: ZPDecoyService, player: ZPServerPlayer): void;
+    Give(this: ZPDecoyService, player: ZPServerPlayer): boolean;
     Throw(this: ZPDecoyService, weapon: ZPScriptedWeapon): boolean;
     Activate(this: ZPDecoyService, grenade: ZPGrenade): void;
     Forget(this: ZPDecoyService, grenade: ZPGrenade): void;

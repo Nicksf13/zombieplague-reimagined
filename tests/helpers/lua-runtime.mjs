@@ -63,6 +63,7 @@ cvars = { Number = function(_, default) return default end, Bool = function(_, d
 ZPRadar = {Available=function() return false end,CanBuy=function() return false end,
     IsVisible=function() return true end,SetVisible=function() end}
 ZPDecoy = {CanBuy=function() return false end,Give=function() end}
+ZPElementalGrenades = {CanBuy=function() return false end,Give=function() end,IsBurnDamage=function() return false end}
 net = {
     Receive=function(name, callback) receivers[name]=callback end,
     Start=function(name) sent={name} end, WriteString=function(value) sent[#sent+1]=value end,

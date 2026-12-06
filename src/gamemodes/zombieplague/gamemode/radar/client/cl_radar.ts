@@ -39,10 +39,12 @@ class RadarClient implements ZPRadarClient {
     }
     Paint(): void {
         const ply = LocalPlayer(), state = this.state, overview = this.overview, material = this.material;
-        const theme = ZPThemes.GetTheme();
+        const theme = ZPThemes.GetTheme(), now = CurTime();
         // Live player checks prevent old packets from exposing a previous life or team.
-        if (!this.IsVisible() || !IsValid(ply) || !ply.Alive() || !state?.Enabled || ply.Team() !== state.Team ||
-            !overview || !material || !theme || CurTime() - this.updated > 5 || hook.Call("HUDShouldDraw", GAMEMODE, "ZPRadar") === false) return;
+        if (!IsValid(ply) || !ply.Alive() || !state?.Enabled || ply.Team() !== state.Team ||
+            !overview || !material || !theme || now - this.updated > 5 ||
+            (!this.IsVisible() && state.ScanUntil <= now) ||
+            hook.Call("HUDShouldDraw", GAMEMODE, "ZPRadar") === false) return;
         const position = ply.GetPos();
         if (overview.Layers && (this.layer === undefined || ply.OnGround() || ply.WaterLevel() >= 2 ||
             ply.GetMoveType() === MOVETYPE_LADDER || ply.GetMoveType() === MOVETYPE_NOCLIP))

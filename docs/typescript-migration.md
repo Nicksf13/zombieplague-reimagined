@@ -59,6 +59,9 @@ de alterar os fontes ou copiar arquivos isolados.
 The [radar guide](radar.md) documents activation modes, both extra-item shops,
 server-authoritative detection, and in-game overview generation.
 
+The [elemental grenade guide](elemental-grenades.md) documents fire, frost and
+light items, their lifetimes, and the grenade base's configurable trail and plasma.
+
 The [administrator round controls guide](admin-rounds.md) documents manual starts,
 scoreboard role selection, eligibility rules, and the network boundary.
 

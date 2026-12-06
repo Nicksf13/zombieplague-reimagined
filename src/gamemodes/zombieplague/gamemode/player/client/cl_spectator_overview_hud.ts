@@ -21,10 +21,6 @@ export class SpectatorOverviewHUD implements ZPSpectatorOverviewPresentation {
             draw.DrawText(language.GetPhrase("zombieplague.scoreboardtitlezombies"), "DermaDefault", w / 2, h - 48, ZOMBIES_COLOR, TEXT_ALIGN_LEFT);
             draw.DrawText(string.format(phrase("help"), input.LookupBinding("+jump") ?? "?"), "DermaDefault", 16, h - 27, this.palette.Text, TEXT_ALIGN_LEFT);
         };
-        const close = vgui.Create("DButton", frame);
-        close.SetText(""); close.SetPos(width - 48, 12); close.SetSize(32, 32);
-        ZPMenuControls.CloseButton(close, this.palette, this.square);
-        close.DoClick = () => actions.Follow(0);
         let layer: number | undefined;
         const combo = vgui.Create("DComboBox", frame) as ZPMenuComboBox<number>;
         combo.SetPos(16, 54); combo.SetSize(Math.min(300, width - 32), 28); combo.SetSortItems(false);

@@ -11,7 +11,7 @@ class WeaponMenuHUD implements ZPWeaponMenuPresentation {
     private actions: ZPWeaponMenuActions | undefined;
     private search: ZPWeaponSearchEntry | undefined;
     private family: ZPWeaponFamilyCombo | undefined;
-    private remember: ZPWeaponRememberCheckbox | undefined;
+    private remember: ZPMenuCheckBoxLabel | undefined;
     constructor(private style: "classic" | "hl2" | "cs16", private palette: ZPThemePalette) {}
 
     private Text(text: string, font: string, x: number, y: number, color: GLuaColor = this.palette.Text): void {
@@ -71,8 +71,9 @@ class WeaponMenuHUD implements ZPWeaponMenuPresentation {
         this.family.SetSortItems(false);
         this.family.OnSelect = (_index, _text, family) => this.actions?.SetFamily(family);
         this.remember = vgui.Create("DCheckBoxLabel", frame);
+        this.remember.SetText(phrase("remember"));
+        ZPMenuControls.CheckBoxLabel(this.remember, this.palette, this.style === "cs16" || this.style === "hl2");
         this.remember.SetPos(16, height < 400 ? height - 32 : filtersY + 36); this.remember.SetSize(width - 32, 26);
-        this.remember.SetText(phrase("remember")); this.remember.SetTextColor(this.palette.Text);
         this.remember.SetTooltip(phrase("rememberhelp"));
         this.remember.OnChange = checked => this.actions?.SetRemember(checked);
         this.Update(state);
@@ -91,7 +92,12 @@ class WeaponMenuHUD implements ZPWeaponMenuPresentation {
                 this.family?.AddChoice(phrase("family" + family), family);
         this.family?.SetValue(phrase("family" + state.Family));
         this.remember?.SetChecked(state.Snapshot?.Remember ?? true);
-        this.remember?.SetEnabled(state.Snapshot !== undefined && !state.Pending);
+        if (this.remember) {
+            const enabled = state.Snapshot !== undefined && !state.Pending;
+            this.remember.SetEnabled(enabled);
+            this.remember.Button.SetEnabled(enabled);
+            this.remember.Label.SetEnabled(enabled);
+        }
         if (this.content && IsValid(this.content))
             this.content.Remove();
         const [width, height] = frame.GetSize();

@@ -41,5 +41,5 @@ export function eligibility(support: ZPServerPlayer, climber: ZPServerPlayer, po
     if (distance > maximum) return rules.issue("physics", 4, distance, 0, maximum);
 }
 export function reachable(ply: ZPServerPlayer, goal: GLuaVector, origin?: GLuaVector): boolean {
-    return routing.findPath(ply, goal, physics(ply), () => 1, origin).Kind === "complete";
+    return routing.findPath(ply, goal, physics(ply), () => 1, origin, { AllowBreaking: false }).Kind === "complete";
 }

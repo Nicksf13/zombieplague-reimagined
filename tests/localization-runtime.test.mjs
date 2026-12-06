@@ -4,6 +4,17 @@ import test from "node:test";
 import { run } from "./helpers/lua-runtime.mjs";
 import { books, locales, nativeLanguage } from "./helpers/native-localization.mjs";
 
+test("elemental grenade names and throwing instructions are translated in every catalog", () => {
+    for (const locale of locales) for (const suffix of ["extraitemfiregrenadename", "extraitemfrostgrenadename", "extraitemflaregrenadename", "elementalgrenadeinstructions"]) {
+        const phrase = books[locale]["zombieplague." + suffix];
+        assert(phrase?.trim(), `${locale}: ${suffix}`);
+        assert.deepEqual(phrase.match(/%[sdif]/g) ?? [], []);
+        if (locale !== "en") assert.notEqual(phrase, books.en["zombieplague." + suffix], `${locale}: ${suffix}`);
+    }
+    assert.equal(books.en["zombieplague.extraitemflaregrenadename"], "Light grenade");
+    assert.equal(books["pt-BR"]["zombieplague.extraitemflaregrenadename"], "Granada de luz");
+});
+
 test("proximity voice controls and cross-team label are translated in all catalogs", () => {
     for (const locale of locales) for (const suffix of ["scvoicelocal", "scvoiceradius", "cvarvoiceall"]) {
         const key = "zombieplague." + suffix;

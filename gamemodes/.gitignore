@@ -1,12 +1,18 @@
 # Generated from migration.json by npm run build. Commit this file, not the generated Lua.
 /zombieplague/entities/entities/zp_antidote_grenade.lua
 /zombieplague/entities/entities/zp_decoy_grenade.lua
+/zombieplague/entities/entities/zp_fire_grenade.lua
+/zombieplague/entities/entities/zp_flare_grenade.lua
+/zombieplague/entities/entities/zp_frost_grenade.lua
 /zombieplague/entities/entities/zp_grenade_base.lua
 /zombieplague/entities/entities/zp_infection_grenade.lua
 /zombieplague/entities/weapons/zp_antidote_grenade_thrower.lua
 /zombieplague/entities/weapons/zp_bot_boost_tool.lua
 /zombieplague/entities/weapons/zp_bot_safe_tool.lua
 /zombieplague/entities/weapons/zp_decoy_grenade_thrower.lua
+/zombieplague/entities/weapons/zp_fire_grenade_thrower.lua
+/zombieplague/entities/weapons/zp_flare_grenade_thrower.lua
+/zombieplague/entities/weapons/zp_frost_grenade_thrower.lua
 /zombieplague/entities/weapons/zp_infection_grenade_thrower.lua
 /zombieplague/entities/weapons/zp_weapon_fists.lua
 /zombieplague/gamemode/bankstorage/text.lua
@@ -44,6 +50,8 @@
 /zombieplague/gamemode/cl_emote_wheel_hud.lua
 /zombieplague/gamemode/cl_extra_menu.lua
 /zombieplague/gamemode/cl_extra_menu_hud.lua
+/zombieplague/gamemode/cl_frozen_shell.lua
+/zombieplague/gamemode/cl_grenade_identity.lua
 /zombieplague/gamemode/cl_hud.lua
 /zombieplague/gamemode/cl_init.lua
 /zombieplague/gamemode/cl_key_input.lua
@@ -56,6 +64,7 @@
 /zombieplague/gamemode/cl_map_vote_hud.lua
 /zombieplague/gamemode/cl_menu_controls.lua
 /zombieplague/gamemode/cl_message.lua
+/zombieplague/gamemode/cl_model_shell.lua
 /zombieplague/gamemode/cl_nightvision.lua
 /zombieplague/gamemode/cl_particlemanager.lua
 /zombieplague/gamemode/cl_player.lua
@@ -108,6 +117,9 @@
 /zombieplague/gamemode/extraitems/zp_armor.lua
 /zombieplague/gamemode/extraitems/zp_decoy_grenade.lua
 /zombieplague/gamemode/extraitems/zp_extra_ammo.lua
+/zombieplague/gamemode/extraitems/zp_fire_grenade.lua
+/zombieplague/gamemode/extraitems/zp_flare_grenade.lua
+/zombieplague/gamemode/extraitems/zp_frost_grenade.lua
 /zombieplague/gamemode/extraitems/zp_grenade.lua
 /zombieplague/gamemode/extraitems/zp_infection_bomb.lua
 /zombieplague/gamemode/extraitems/zp_m9k_ex41.lua
@@ -195,6 +207,8 @@
 /zombieplague/gamemode/sv_bot_motor.lua
 /zombieplague/gamemode/sv_bot_navigation.lua
 /zombieplague/gamemode/sv_bot_objectives.lua
+/zombieplague/gamemode/sv_bot_passage_control.lua
+/zombieplague/gamemode/sv_bot_passages.lua
 /zombieplague/gamemode/sv_bot_pathfinding.lua
 /zombieplague/gamemode/sv_bot_perception.lua
 /zombieplague/gamemode/sv_bot_place_catalog.lua
@@ -236,6 +250,7 @@
 /zombieplague/gamemode/sv_dance.lua
 /zombieplague/gamemode/sv_decoy.lua
 /zombieplague/gamemode/sv_decoy_sound.lua
+/zombieplague/gamemode/sv_elemental_grenades.lua
 /zombieplague/gamemode/sv_event_combat.lua
 /zombieplague/gamemode/sv_event_players.lua
 /zombieplague/gamemode/sv_event_ticks.lua
@@ -243,6 +258,8 @@
 /zombieplague/gamemode/sv_extra_menu.lua
 /zombieplague/gamemode/sv_extraitem_definition.lua
 /zombieplague/gamemode/sv_extraitems.lua
+/zombieplague/gamemode/sv_grenade_inventory.lua
+/zombieplague/gamemode/sv_grenade_status.lua
 /zombieplague/gamemode/sv_infectionmanager.lua
 /zombieplague/gamemode/sv_localization.lua
 /zombieplague/gamemode/sv_map_environment.lua
@@ -289,6 +306,7 @@
 /zombieplague/gamemode/sv_weapon_definition.lua
 /zombieplague/gamemode/sv_weapon_menu.lua
 /zombieplague/gamemode/sv_weaponmanager.lua
+/zombieplague/gamemode/weapon_elemental_grenade.lua
 /zombieplague/gamemode/weapon_grenade.lua
 /zombieplague/gamemode/weaponconstruction_bones.lua
 /zombieplague/gamemode/weaponconstruction_draw.lua

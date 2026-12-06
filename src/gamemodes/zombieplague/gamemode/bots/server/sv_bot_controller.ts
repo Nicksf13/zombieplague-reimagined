@@ -116,9 +116,10 @@ export class BotController implements ZPBotManager {
         const experience = this.contexts.Get(ply, id, profile);
         this.Statistics.Attach(id);
         experience.Metrics.Reset();
+        const breaker = new BotBreaker();
         this.bots.push({ Player: ply, Brain: experience.Brain, Metrics: experience.Metrics, Scope: experience.Scope, Motion: experience.Motion,
-            Navigation: new BotNavigator(), Perception: new BotPerception(),
-            Breaker: new BotBreaker(),
+            Navigation: new BotNavigator(entity => breaker.CanAttempt(entity, CurTime())), Perception: new BotPerception(),
+            Breaker: breaker,
             Places: new BotPlaces(this.placeCatalog, experience.Places, id, profile, this.Trace.Channel(id, experience.Scope), name => this.Activity.Event(id, name), true), Policy: experience.Policy, Guard: new BotDamageGuard(id),
             Execution: new BotExecutionTracker(this.Trace.Channel(id, experience.Scope)),
             Objectives: new BotObjectives(name => this.Activity.Event(id, name)), Jumps: new BotJumpControl(),
@@ -235,7 +236,7 @@ export class BotController implements ZPBotManager {
         let boost = this.Boosts.Control(ply, now);
         if (boost) goal = boost.Goal;
         let steering = boost?.Steering ?? (goal ? bot.Navigation.Steer(ply, goal, now, bot.Motion, sprintPreferred, boost ? "boost:" + boost.Token : intent,
-            !boost && !place && chasing ? requested.ArrivalTolerance : undefined) :
+            !boost && !place && chasing ? requested.ArrivalTolerance : undefined, playing && !boost && !senses.Visible && !senses.RecentDamage) :
             { Jump: false, Duck: false, Use: false, Stuck: false });
         const availablePeers = this.ManagedPlayers().filter(other => {
             if (other === ply) return true;
@@ -245,7 +246,7 @@ export class BotController implements ZPBotManager {
         if (!boost && steering.Unreachable && goal && ((movementAction === "retreat" && senses.EnemyPosition && this.Boosts.Escape(ply, senses.EnemyPosition, availablePeers, now)) ||
             this.Boosts.Start(ply, goal, availablePeers, now))) {
             boost = this.Boosts.Control(ply, now);
-            if (boost) { goal = boost.Goal; steering = boost.Steering ?? bot.Navigation.Steer(ply, goal, now, bot.Motion, false, "boost:" + boost.Token); }
+            if (boost) { goal = boost.Goal; steering = boost.Steering ?? bot.Navigation.Steer(ply, goal, now, bot.Motion, false, "boost:" + boost.Token, undefined, false); }
         }
         const motionID = bot.Motion.ExperienceID(), stageID = bot.Motion.Stage();
         const localRequest = { Local: steering.Pick?.Action ?? "wait", Waypoint: steering.Position ? [steering.Position.x, steering.Position.y, steering.Position.z] : [] };
@@ -255,7 +256,8 @@ export class BotController implements ZPBotManager {
         if (!goal) bot.Motion.Cancel("no_destination");
         if (!boost) {
             this.traffic.Request(ply, steering, this.bots.map(other => ({ Player: other.Player, ID: other.ID,
-                Target: other.Plan?.Steering.Position ?? other.Plan?.Steering.Waypoint, Busy: other.Plan?.Boost !== undefined })), now);
+                Target: other.Plan?.Steering.Waypoint ?? other.Plan?.Steering.Position, Entry: other.Plan?.Steering.Entry,
+                Busy: other.Plan?.Boost !== undefined })), now);
             const negotiated = this.traffic.Control(ply, now);
             if (negotiated) {
                 steering = negotiated; bot.Motion.Cancel("controller_substitution", false, { Controller: "traffic", Reason: "negotiated_passage", Tactical: true, Motion: true });
@@ -276,6 +278,8 @@ export class BotController implements ZPBotManager {
             interventions.push(intervention); bot.Motion.Cancel("controller_substitution", false, intervention);
             if (bot.Plan?.Breakable?.Entity !== breaking.Entity) this.Activity.Event(bot.ID, "Breakable:started");
         }
+        if (steering.Controller === "breakable_passage")
+            interventions.push({ Controller: "breakable_passage", Reason: "clear_route_obstruction", Tactical: true, Motion: true });
         const sameContact = senses.Target !== undefined && senses.Target === bot.Plan?.Senses.Target;
         const recentContact = sameContact && now - (bot.Plan?.LastVisibleAt ?? -Infinity) <= 0.6;
         const acquired = senses.Visible && (!bot.Plan?.Senses.Visible || !sameContact) && !recentContact;

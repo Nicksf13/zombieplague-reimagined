@@ -118,7 +118,7 @@ export function apply(ply: ZPServerPlayer, command: GLuaUserCommand, plan: BotPl
         if (pick?.Sprint && !sprint) interventions.push({ Controller: "stamina", Reason: "sprint_not_eligible", Tactical: false, Motion: true });
         let forward = (dx * Math.cos(yaw) + dy * Math.sin(yaw)) / length * speed, side = (dx * Math.sin(yaw) - dy * Math.cos(yaw)) / length * speed;
         if (precision) {
-            const input = ply.OnGround() ? drive(ply, move, speed, plan.Steering.Duck, pick?.EdgeRecovery) : Vector(0, 0, 0);
+            const input = ply.OnGround() ? drive(ply, move, speed, plan.Steering.Duck, pick?.EdgeRecovery, pick?.SupportMargin) : Vector(0, 0, 0);
             forward = input.x * Math.cos(yaw) + input.y * Math.sin(yaw);
             side = input.x * Math.sin(yaw) - input.y * Math.cos(yaw);
             if (dx * input.x + dy * input.y <= 0 && length > 4) interventions.push({ Controller: "precision", Reason: "braking_or_unsafe_support", Tactical: false, Motion: true });

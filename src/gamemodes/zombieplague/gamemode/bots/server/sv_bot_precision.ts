@@ -5,19 +5,16 @@ const { BotGroundTraversal } = include("sv_bot_ground.lua") as typeof import("./
 const movement = include("sv_bot_motion_actions.lua") as typeof import("./sv_bot_motion_actions");
 const { nearEdge, supported } = include("sv_bot_precision_support.lua") as typeof import("./sv_bot_precision_support");
 const { alignment } = include("sv_bot_precision_alignment.lua") as typeof import("./sv_bot_precision_alignment");
-export interface PrecisionControl { Target: GLuaVector; SpeedLimit: number; Phase: "align" | "cross"; Surface: MotionSurface; }
+export interface PrecisionControl { Target: GLuaVector; Entry: GLuaVector | undefined; SpeedLimit: number; Phase: "align" | "cross"; Surface: MotionSurface; }
 interface PrecisionContract { Reset(): void; Control(ply: ZPServerPlayer, step: NavStep, physics: MotionPhysics, duck: boolean, now: number, obstacle?: boolean): PrecisionControl | undefined; }
-function narrow(area: GLuaNavArea | undefined, width: number): boolean {
-    if (!area) return false;
+function areaSpan(area: GLuaNavArea): number {
     const low = area.GetClosestPointOnArea(Vector(-1e7, -1e7, 0)), high = area.GetClosestPointOnArea(Vector(1e7, 1e7, 0));
-    return Math.min(high.x - low.x, high.y - low.y) <= Math.max(48, width * 2);
+    return Math.min(high.x - low.x, high.y - low.y);
 }
 function recenter(area: GLuaNavArea | undefined, position: GLuaVector, width: number): GLuaVector | undefined {
     if (!area) return;
-    if (!area.Contains(position)) {
-        const closest = area.GetClosestPointOnArea(position);
-        if ((closest.x - position.x) ** 2 + (closest.y - position.y) ** 2 > (width / 2) ** 2 || Math.abs(closest.z - position.z) > 24) return;
-    }
+    const closest = area.GetClosestPointOnArea(position);
+    if ((closest.x - position.x) ** 2 + (closest.y - position.y) ** 2 > (width / 2) ** 2 || Math.abs(closest.z - position.z) > 24) return;
     const low = area.GetClosestPointOnArea(Vector(-1e7, -1e7, 0)), high = area.GetClosestPointOnArea(Vector(1e7, 1e7, 0));
     const x = high.x - low.x, y = high.y - low.y, margin = Math.min(6, Math.min(x, y) / 4);
     const center = area.GetCenter();
@@ -48,12 +45,19 @@ export class BotPrecisionTraversal implements PrecisionContract {
         if (edge !== this.edge) { this.Reset(); this.edge = edge; }
         const entry = step.Area.GetClosestPointOnArea(pos);
         const nearEntry = (entry.x - pos.x) ** 2 + (entry.y - pos.y) ** 2 <= (physics.Width + 48) ** 2;
-        this.active = this.active || obstacle || narrow(step.Source ?? step.Area, physics.Width) ||
-            (nearEntry && narrow(step.Area, physics.Width)) || nearEdge(ply, step.Position, physics.Width);
+        const targetSpan = areaSpan(step.Area), sourceSpan = step.Source ? areaSpan(step.Source) : targetSpan;
+        const narrowLimit = Math.max(48, physics.Width * 2);
+        this.active = this.active || obstacle || sourceSpan <= narrowLimit ||
+            (nearEntry && targetSpan <= narrowLimit) || nearEdge(ply, step.Position, physics.Width);
         if (!this.active) return;
-        const checkpoint = this.ground.Control(ply, step, physics.Width, physics.Speed, true, 4);
+        // Dense support probes can verify that floor continues through a small gap in the mesh.
+        const checkpoint = this.ground.Control(ply, step, physics.Width, physics.Speed, true, 4, Math.min(32, physics.Width));
+        const supportMargin = Math.max(0.5, Math.min(3, Math.min(sourceSpan, targetSpan) / 4));
         // Once crossing, returning to the source center would undo the validated exit.
-        const center = checkpoint?.Phase === "cross" ? undefined : recenter(step.Source ?? step.Area, pos, physics.Width);
+        const sourceCenter = checkpoint?.Phase === "cross" ? undefined : recenter(step.Source ?? step.Area, pos, physics.Width);
+        const destinationCenter = step.Source && !sourceCenter ? recenter(step.Area, pos, physics.Width) : undefined;
+        const edgeRecovery = (sourceCenter !== undefined || destinationCenter !== undefined) && !supported(ply, pos, pos, undefined, supportMargin);
+        const center = sourceCenter ?? (edgeRecovery ? destinationCenter : undefined);
         let target = center ?? checkpoint?.Target ?? step.Position;
         const distance = Math.sqrt(pos.DistToSqr(target));
         let pace = Math.min(80, physics.Speed * 0.45, checkpoint?.SpeedLimit ?? Infinity, Math.max(4, distance / 0.25));
@@ -62,7 +66,7 @@ export class BotPrecisionTraversal implements PrecisionContract {
             this.previous = Vector(pos.x, pos.y, pos.z); this.progressed = now;
         }
         const options = (point: GLuaVector, speed: number): MotionSurface => movement.options(ply, point, physics, false, false, duck, false, undefined, false, speed,
-            center !== undefined && point === center && !supported(ply, pos, pos));
+            edgeRecovery && point === center, supportMargin);
         let surface = options(target, pace);
         if (this.alignment && (pos.x - this.alignment.x) ** 2 + (pos.y - this.alignment.y) ** 2 <= 4) this.alignment = undefined;
         if (!this.alignment && surface.Obstacle && !surface.Dynamic && surface.Options.length === 0)
@@ -82,6 +86,7 @@ export class BotPrecisionTraversal implements PrecisionContract {
             target = this.recovery.Target; pace = Math.min(pace, 32); surface = options(target, pace);
             for (const option of surface.Options) option.Action = "back";
         }
-        return { Target: target, SpeedLimit: pace, Phase: this.alignment || this.recovery || center ? "align" : checkpoint?.Phase ?? "align", Surface: surface };
+        return { Target: target, Entry: checkpoint && target === checkpoint.Target ? checkpoint.Entry : undefined,
+            SpeedLimit: pace, Phase: this.alignment || this.recovery || center ? "align" : checkpoint?.Phase ?? "align", Surface: surface };
     }
 }

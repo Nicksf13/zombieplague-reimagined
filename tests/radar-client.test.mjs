@@ -93,6 +93,18 @@ test("personal hiding, disabled state, death, team changes, stale state and bad 
     receive(snapshot()); ZPRadar:Paint(); assert(paints==1)
 `));
 
+test("a purchased scan temporarily shows a preference-hidden radar until its server deadline", () => run(client + `
+    ZPRadar:SetVisible(false)
+    local scan=snapshot(); scan.ScanUntil=12
+    receive(scan); ZPRadar:Paint()
+    assert(paints==1 and not ZPRadar:IsVisible())
+    scan.Enabled=false; receive(scan); ZPRadar:Paint(); assert(paints==1)
+    scan.Enabled=true; receive(scan)
+    now=11.99; ZPRadar:Paint(); assert(paints==2)
+    now=12; ZPRadar:Paint(); assert(paints==2 and not ZPRadar:IsVisible())
+    ZPRadar:SetVisible(true); ZPRadar:Paint(); assert(paints==3 and ZPRadar:IsVisible())
+`));
+
 test("all radar captions and scan format parameters exist in every supported language", () => {
     const keys = "radartitle|radarmode|radarallies|radarpaid|radarfree|radarshotrange|radarmeleerange|radarmarkmin|radarmarkmax|radarscanduration|radarscaninterval|radarscanrange|radarprice|radarshow|radarscanning|radarlevel|extraitemradarname".split("|");
     for (const locale of locales) {

@@ -58,6 +58,7 @@ function meta:IsSurvivor() return self.Survivor end
 function meta:IsZombie() return self.team==TEAM_ZOMBIES end
 function meta:IsHuman() return self.team==TEAM_HUMANS end
 function meta:GetPos() return self.position end
+function meta:GetNWFloat(key,fallback) return self[key] or fallback end
 function meta:EntIndex() return self.index end
 function meta:OBBMins() return Vector(-16,-16,0) end
 function meta:OBBMaxs() return Vector(16,16,self.height or 72) end
@@ -87,6 +88,21 @@ test("aura materials resolve VMT base textures and repair the previously cached 
     include("cl_special_aura.lua");paint()
     assert(materials.zp_special_aura_glow==cached)
     assert(cached.texture==textures["sprites/light_glow02"] and #beams>0 and #sprites>0)
+`));
+
+test("frost surrounds frozen zombies with animated blue plasma while retaining the Nemesis aura", () => run(setup + `
+    players={normal}; normal.team=TEAM_ZOMBIES; normal.ZPFrozenUntil=now+4
+    paint(); assert(#beams>0 and #sprites>0 and beams[1].color.b==255)
+    local previous=beams[1].start
+    now=now+0.1; paint(); assert(beams[1].start.x~=previous.x or beams[1].start.y~=previous.y)
+    normal.team=TEAM_HUMANS; paint(); assert(#beams==0 and #sprites==0)
+    normal.team=TEAM_ZOMBIES
+    normal.Nemesis=true
+    paint(); assert(beams[1].color.r==255 and beams[1].color.g==0)
+    assert(beams[#beams-1].color.b==255)
+    local combined=#beams
+    now=normal.ZPFrozenUntil; paint(); assert(#beams<combined and beams[1].color.r==255)
+    normal.Nemesis=false; paint(); assert(#beams==0 and #sprites==0)
 `));
 
 test("missing materials or missing and error textures skip only the unavailable aura layer", () => run(setup + `

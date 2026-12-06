@@ -3,11 +3,11 @@ export interface BlockedSupport {
     Reason: "missing" | "height" | "slope" | "player";
 }
 export function supported(ply: ZPServerPlayer, from: GLuaVector, to: GLuaVector,
-    rejected?: (this: void, probe: BlockedSupport) => void): boolean {
+    rejected?: (this: void, probe: BlockedSupport) => void, maxMargin = 3): boolean {
     const dx = to.x - from.x, dy = to.y - from.y, distance = Math.sqrt(dx * dx + dy * dy);
     const [mins, maxs] = ply.GetHull();
     // Check a small support footprint, not the whole hull: legitimate beams can be narrower than a player.
-    const margin = Math.min(3, (maxs.x - mins.x) * 0.08), steps = Math.min(16, Math.max(1, Math.ceil(distance / 4)));
+    const margin = Math.min(maxMargin, (maxs.x - mins.x) * 0.08), steps = Math.min(16, Math.max(1, Math.ceil(distance / 4)));
     const x = distance > 0 ? -dy / distance : 0, y = distance > 0 ? dx / distance : 1;
     for (let index = 0; index <= steps; index++) {
         const fraction = index / steps, z = from.z + (to.z - from.z) * fraction;
@@ -28,8 +28,9 @@ export function supported(ply: ZPServerPlayer, from: GLuaVector, to: GLuaVector,
 }
 
 /** Only for a short inward recentering: native grounded hull contact may extend beyond a beam's center line. */
-export function supportedOnHull(ply: ZPServerPlayer, from: GLuaVector, to: GLuaVector, destination = to, duck = false): boolean {
-    if (!ply.OnGround() || from.DistToSqr(to) > 32 * 32 || from.DistToSqr(destination) > 32 * 32 || !supported(ply, destination, destination)) return false;
+export function supportedOnHull(ply: ZPServerPlayer, from: GLuaVector, to: GLuaVector, destination = to, duck = false, maxMargin = 3): boolean {
+    if (!ply.OnGround() || from.DistToSqr(to) > 32 * 32 || from.DistToSqr(destination) > 32 * 32 ||
+        !supported(ply, destination, destination, undefined, maxMargin)) return false;
     let [mins, maxs] = ply.GetHull();
     if (duck) [mins, maxs] = ply.GetHullDuck();
     const steps = Math.max(1, Math.ceil(Math.sqrt(from.DistToSqr(to)) / 4));
@@ -74,7 +75,7 @@ export function walkingTrace(ply: ZPServerPlayer, from: GLuaVector, to: GLuaVect
 }
 
 /** Counter-steer through normal player inputs; never set velocity, position or collision rules. */
-export function drive(ply: ZPServerPlayer, target: GLuaVector | undefined, limit: number, duck = false, edgeRecovery = false): GLuaVector {
+export function drive(ply: ZPServerPlayer, target: GLuaVector | undefined, limit: number, duck = false, edgeRecovery = false, maxMargin = 3): GLuaVector {
     const pos = ply.GetPos(), velocity = ply.GetVelocity();
     const dx = target ? target.x - pos.x : 0, dy = target ? target.y - pos.y : 0, distance = Math.sqrt(dx * dx + dy * dy);
     const speed = Math.min(limit, distance / 0.25), x = dx / Math.max(1, distance), y = dy / Math.max(1, distance);
@@ -89,7 +90,7 @@ export function drive(ply: ZPServerPlayer, target: GLuaVector | undefined, limit
     const safe = (a: number, b: number): boolean => {
         const end = Vector(pos.x + a * horizon, pos.y + b * horizon, pos.z);
         return !walkingTrace(ply, Vector(pos.x, pos.y, pos.z + 4), Vector(end.x, end.y, end.z + 4), mins, maxs).Hit &&
-            (supported(ply, pos, end) || (edgeRecovery && target !== undefined && supportedOnHull(ply, pos, end, target, duck)));
+            (supported(ply, pos, end, undefined, maxMargin) || (edgeRecovery && target !== undefined && supportedOnHull(ply, pos, end, target, duck, maxMargin)));
     };
     if (safe(vx, vy)) return Vector(vx, vy, 0);
     const brakeScale = Math.min(1, cap / Math.max(1, Math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y)));

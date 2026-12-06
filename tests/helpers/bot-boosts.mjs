@@ -5,7 +5,7 @@ util.SHA256=function(text)
     for i=1,#text do result=(result*31+string.byte(text,i))%2147483647 end
     return string.format("%08x",result)
 end
-function playerMeta:Ducking() return self.ducking==true end
+function playerMeta:Crouching() return self.ducking==true end
 function playerMeta:GetGroundEntity() return self.groundEntity or emptyEntity end
 function playerMeta:GetEyeTrace() return self.eyeTrace end
 loaded=true

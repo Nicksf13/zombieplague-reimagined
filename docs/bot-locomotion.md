@@ -27,7 +27,8 @@ floor cannot stand in for an unmapped upper floor. Intermediate arrival checks
 the area's local ground height, allowing sloped areas with a different center
 height. Moving to another destination area/floor invalidates the current path;
 small movement within the same area updates the final point without discarding
-the detour.
+the detour. A grounded bot that lands more than 64 units below both ends of its
+current ground connection replans from its new floor.
 
 Existing directed connections can also use [controlled descents](bot-descents.md)
 with class-aware fall risk, edge alignment, landing validation and visual
@@ -35,7 +36,7 @@ connection diagnostics. Nearby surfaces alone do not create a connection.
 
 When forward ground probes fail on a narrow connected surface, navigation can
 replace center-to-center steering with an alignment point and an entry point
-through the shared boundary. `BotGroundTraversal` only considers existing
+through the shared boundary. The ordinary ground fallback considers existing
 non-ladder transitions with boundaries within four units, a shared span wider
 than one unit, and a local height change between -24 and +18 units. It clamps
 the shared span to the player's hull margin and uses its midpoint when narrow.
@@ -65,17 +66,20 @@ inputs and the existing navmesh connections.
 Precision actions include straight walking and validated crouching when needed.
 Sprint, jump exploration and diagonal/side escapes are excluded. Floor support
 is sampled at intervals of at most four units for ordinary local commands, using
-a center probe and a small lateral margin of up to three units. This permits
-legitimate beams narrower than a standing hull while rejecting intermediate holes,
-steep support normals and floors more than 24 units below the expected surface.
-The whole collision hull still must pass the ordinary obstruction trace.
+a center probe and a lateral margin of up to three units. On narrow nav areas,
+the probes stay closer to the center to fit supported paths such as thin railings.
+Precision may align and cross a gap between connected areas up to one hull width
+and at most 32 units. Every planned or issued movement still requires physical
+floor support across its segment and full hull clearance. Intermediate holes,
+steep support normals and floors more than 24 units below the expected surface
+stop walking.
 
 For a static blocked approach, precision can retain a supported right-angle
 alignment within 64 units, validating the full hull to the corner and into the
 next segment. A grounded player whose origin overhangs a beam can use a short
-inward recentering backed by actual hull-footprint support; the destination
-still needs ordinary point support. This fallback is limited to recentering
-within 32 units and is rechecked per command.
+inward correction onto the source or destination nav area. The player must have
+continuous hull-footprint support and the correction must end on a point with
+floor support. This fallback is limited to 32 units and is rechecked per command.
 
 A narrow target activates precision only within hull width plus 48 units of
 its boundary. Narrow source areas and detected nearby edges retain immediate
@@ -89,11 +93,10 @@ bounded up/across/down hull path, respecting the player's step height (at most
 precision movement use this check. It does not bypass player occupancy or
 replace the precision floor-support samples.
 
-Traffic reservations compare immediate movement or blocked alignment waypoints,
-rather than final pursuit destinations. A reservation ends after three seconds
-without movement of either participant, or after twelve seconds overall; failed
-leases give both bots a two-second retry delay. See the
-[crowding incident analysis](canals-crowding-incident.md) for evidence and limits.
+Traffic reservations use the next navigation waypoint when available.
+A reservation ends after three seconds without progress toward parking or
+through the passage, or after twelve seconds overall. Failed reservations give
+both bots a two-second retry delay. See [allied passage negotiation](bot-traffic.md).
 
 The motor also checks support and hull occupancy on every `StartCommand`, rather
 than trusting a plan for the full 0.2-second decision interval. Velocity feedback

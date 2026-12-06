@@ -29,6 +29,7 @@ test("a narrow bridge approaches its shared exit before entering an offset conne
         "a connected path must not stop because aiming at the next center leaves the bridge")
     assert(navigator:Diagnostic().From==840 and navigator:Diagnostic().To==773)
     assert(navigator:Diagnostic().Phase=="align")
+    assert(control.Entry and platform:Contains(control.Entry),"parking must account for the entry after the alignment point")
     assert(not control.Jump and not control.Pick.Sprint)
     bot.position=Vector(330,2,0); now=10.4; control=steer()
     assert(control.Pick and bridge:Contains(control.Position), "alignment remains on the source beam")

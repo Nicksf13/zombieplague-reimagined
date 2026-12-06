@@ -15,6 +15,8 @@ ENT.Initialize = function (): void {
     this.SetMoveType(MOVETYPE_VPHYSICS);
     this.SetSolid(SOLID_VPHYSICS);
     this.SetExplosionDelay(0);
+    if (SERVER && this.TrailColor) this.SetTrailColor(this.TrailColor);
+    if (SERVER && this.PlasmaColor) this.SetPlasmaColor(this.PlasmaColor);
 };
 ENT.PhysicsCollide = function (): void {
     if (!SERVER)
@@ -29,6 +31,28 @@ ENT.PhysicsCollide = function (): void {
 ENT.SetMode = function (mode): void { this.Mode = mode; };
 ENT.SetExplosionDelay = function (delay): void { this.ExplosionDelay = delay; };
 ENT.GetExplosionDelay = function (): number { return this.ExplosionDelay; };
+// Defaults can be declared by descendants; setters also support changes after Spawn.
+ENT.SetTrailColor = function (color): void {
+    if (color) this.TrailColor = color; else delete this.TrailColor;
+    if (!SERVER) return;
+    if (this.Trail && IsValid(this.Trail)) this.Trail.Remove();
+    delete this.Trail;
+    if (color) this.Trail = util.SpriteTrail(this, 0, color, true, 12, 0, 0.6, 1 / 24, "trails/laser");
+};
+ENT.GetTrailColor = function (): GLuaColor | undefined { return this.TrailColor; };
+ENT.SetPlasmaColor = function (color): void {
+    if (color) this.PlasmaColor = color; else delete this.PlasmaColor;
+    if (!SERVER) return;
+    this.SetNWVector("ZPGrenadePlasma", color ? Vector(color.r, color.g, color.b) : Vector(0, 0, 0));
+    this.SetNWFloat("ZPGrenadePlasmaAlpha", color?.a ?? 0);
+};
+ENT.GetPlasmaColor = function (): GLuaColor | undefined {
+    if (SERVER) return this.PlasmaColor;
+    const alpha = this.GetNWFloat("ZPGrenadePlasmaAlpha", 0);
+    if (alpha <= 0) return;
+    const color = this.GetNWVector("ZPGrenadePlasma");
+    return Color(color.x, color.y, color.z, alpha);
+};
 ENT.OnHit = function (): void { };
 ENT.Explode = function (): void { if (SERVER)
     this.Remove(); };
@@ -46,3 +70,16 @@ if (SERVER)
         this.FirstThink = true;
         delete this.Think;
     } };
+ENT.OnRemove = function (): void {
+    if (!SERVER) return;
+    if (this.Timer) timer.Remove(this.Timer);
+    if (this.Trail && IsValid(this.Trail)) this.Trail.Remove();
+};
+if (CLIENT) {
+    ENT.RenderGroup = RENDERGROUP_BOTH;
+    ENT.DrawTranslucent = function (): void {
+        const color = this.GetPlasmaColor();
+        if (color) ZPModelShell.Draw(this, color, 1.15);
+        else ZPModelShell.Forget(this);
+    };
+}
