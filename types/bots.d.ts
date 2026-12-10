@@ -13,11 +13,11 @@ interface ZPBotSituation {
     Allies: number; Enemies: number; HasAlly: boolean;
     RecentDamage?: boolean;
 }
-interface ZPBotStatus { ID: number; Profile: ZPBotProfile; Role: ZPBotRole; Action: ZPBotAction; Samples: number; }
+interface ZPBotStatus { ID: number; Kind: ZPBotKind; Profile: ZPBotProfile; Role: ZPBotRole; Action: ZPBotAction; Samples: number; }
 interface GLuaWeapon { HitDistance?: number; }
 interface ZPBotManager {
     Available(this: ZPBotManager): number;
-    Attach(this: ZPBotManager, ply: ZPServerPlayer, profile?: ZPBotProfile): void;
+    Attach(this: ZPBotManager, ply: ZPServerPlayer, profile?: ZPBotProfile, kind?: ZPBotKind): void;
     GetStatus(this: ZPBotManager, ply: ZPServerPlayer): ZPBotStatus | undefined;
     Diagnostics(this: ZPBotManager, page: number, requestID: number): ZPBotMetricsSnapshot;
     Update(this: ZPBotManager): void;

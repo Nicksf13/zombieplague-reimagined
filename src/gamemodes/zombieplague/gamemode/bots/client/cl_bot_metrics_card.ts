@@ -9,7 +9,6 @@ export class BotMetricsCard implements CardContract {
     readonly Panel: GLuaPanel;
     private header: GLuaPanel;
     private detail: GLuaPanel;
-    private button: GLuaPanel;
     private row: ZPBotDiagnostic;
     private refreshed = 0;
     private expanded = false;
@@ -20,18 +19,22 @@ export class BotMetricsCard implements CardContract {
         const panel = parent.Add("DPanel"); this.Panel = panel;
         panel.Paint = (w, h) => draw.RoundedBox(square ? 0 : 6, 0, 0, w, h, palette.Panel);
         this.header = this.Label(panel, 10, 80);
+        if (row.Kind === "basic") {
+            this.detail = this.Label(panel, 94, this.DetailHeight());
+            return;
+        }
         const diagram = panel.Add("DPanel"); diagram.SetPos(0, 132); diagram.SetSize(width, 398);
         diagram.SetTooltip(phrase("botvisuallegend"));
         diagram.Paint = () => (this.moving ? motion.paint : graph.paint)(this.row, this.width, this.palette, this.square, CurTime() - this.refreshed < 2.5);
         const outcomes = panel.Add("DPanel"); outcomes.SetPos(12, 538); outcomes.SetSize(width - 24, 104);
         outcomes.Paint = () => this.Outcomes();
-        this.button = panel.Add("DButton"); this.button.SetPos(12, 650); this.button.SetSize(width - 24, 30); this.button.SetText("");
-        this.button.Paint = (w, h) => {
+        const button = panel.Add("DButton"); button.SetPos(12, 650); button.SetSize(width - 24, 30); button.SetText("");
+        button.Paint = (w, h) => {
             draw.RoundedBox(square ? 0 : 4, 0, 0, w, h, palette.Surface);
             draw.DrawText((this.expanded ? "− " : "+ ") + phrase("botvisualdetails"), "DermaDefault", 10, 8,
-                this.button.IsHovered() ? palette.Accent : palette.Text, TEXT_ALIGN_LEFT);
+                button.IsHovered() ? palette.Accent : palette.Text, TEXT_ALIGN_LEFT);
         };
-        this.button.DoClick = () => { this.expanded = !this.expanded; this.detail.SetVisible(this.expanded); relayout(); };
+        button.DoClick = () => { this.expanded = !this.expanded; this.detail.SetVisible(this.expanded); relayout(); };
         this.detail = this.Label(panel, 692, this.DetailHeight()); this.detail.SetVisible(false);
         for (const [index, key] of (["combat", "title"] as const).entries()) {
             const tab = panel.Add("DButton"); tab.SetText(""); tab.SetPos(12 + index * (width - 24) / 2, 94); tab.SetSize((width - 28) / 2, 30);
@@ -48,8 +51,11 @@ export class BotMetricsCard implements CardContract {
         panel.SetWrap(true); panel.SetFont("DermaDefault"); panel.SetColor(this.palette.Text);
         return panel;
     }
-    private DetailHeight(): number { return this.width < 560 ? 830 : 580; }
-    Height(): number { return 692 + (this.expanded ? this.DetailHeight() + 12 : 0); }
+    private DetailHeight(): number {
+        if (this.row.Kind === "basic") return this.width < 560 ? 240 : 150;
+        return this.width < 560 ? 830 : 580;
+    }
+    Height(): number { return this.row.Kind === "basic" ? 106 + this.DetailHeight() : 692 + (this.expanded ? this.DetailHeight() + 12 : 0); }
     private Outcomes(): void {
         const width = this.width - 24;
         for (const [index, action] of (["attack", "defend", "retreat", "group"] as const).entries()) {
@@ -64,16 +70,16 @@ export class BotMetricsCard implements CardContract {
     }
     Update(row: ZPBotDiagnostic, refreshed: number): void {
         this.row = row; this.refreshed = refreshed;
-        const scope = row.Scope, totals = row.Totals;
+        const scope = row.Scope, totals = row.Totals, basic = row.Kind === "basic";
         const classKey = scope.ClassName.startsWith("zombieplague.") ? scope.ClassName : "zombieplague." + scope.ClassName.toLowerCase();
         const localized = language.GetPhrase(classKey), className = localized === classKey ? scope.ClassName : localized;
         this.header.SetText([
-            string.format(label("identity"), row.ID, row.Name, label(row.Profile), phrase("scoreboardstatus" + (row.Alive ? "alive" : "dead"))),
+            string.format(label("identity"), row.ID, row.Name, label(basic ? "basic" : row.Profile), phrase("scoreboardstatus" + (row.Alive ? "alive" : "dead"))),
             string.format(label("scope"), scope.Map, phrase(scope.Role === "human" ? "scoreboardtitlehumans" : "scoreboardtitlezombies"), className + " [" + scope.ClassID + "]", scope.Variant === "normal" ? "—" : phrase(scope.Variant)),
-            string.format(label("learning"), row.Samples, amount(row.LastReward)),
+            ...(basic ? [] : [string.format(label("learning"), row.Samples, amount(row.LastReward))]),
         ].join("\n"));
         this.detail.SetText([
-            string.format(label("decision"), label(row.Action), label(row.Reason), enabled(row.Active)),
+            string.format(label("decision"), label(row.Action), label(basic && row.Reason === "profile" ? "basic" : row.Reason), enabled(row.Active)),
             string.format(label("route"), label(row.Route), amount(row.Remaining), totals.Replans, enabled(row.Blocked)),
             string.format(label("destination"), row.Goal.length > 0 ? row.Goal : "—", amount(totals.Progress), totals.Arrivals),
             string.format(label("movement"), amount(totals.Distance), amount(totals.StuckSeconds), totals.Recoveries),
@@ -81,10 +87,10 @@ export class BotMetricsCard implements CardContract {
             string.format(label("stamina"), amount(row.Breath), amount(row.MaxBreath), enabled(row.Sprinting), enabled(row.DrainEnabled)),
             string.format(label("resources"), amount(totals.SprintSeconds), amount(totals.BreathSpent)),
             string.format(label("combat"), amount(totals.DamageDealt), amount(totals.DamageTaken), totals.Kills, totals.Deaths, totals.Infections),
-            ...(["attack", "defend", "retreat", "group"] as const).map(action => {
+            ...(basic ? [] : (["attack", "defend", "retreat", "group"] as const).map(action => {
                 const entry = totals.Actions[action];
                 return string.format(label("outcomes"), label(action), entry.Episodes, entry.Positive, entry.Negative, amount(entry.Reward));
-            }),
+            })),
             ...(row.Motion ? [
                 phrase("botmotiontitle"),
                 string.format(phrase("botmotionstage"), row.Motion.From, row.Motion.To),

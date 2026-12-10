@@ -1,8 +1,8 @@
 # Server cvar settings
 
-Open **Main menu → Administration → Server settings** to choose a category. The
-catalog covers all 120 built-in server cvars: 113 declared through `ConvarManager`
-and seven registered directly. Engine cvars and third-party addon settings are
+Open **Main menu → Administration → Server settings** to choose a category. Of the
+122 built-in server cvars covered here, 115 are declared through `ConvarManager`
+and seven are registered directly. Engine cvars and third-party addon settings are
 outside this catalog. Each field shows its translated name and exact cvar name.
 
 Boolean fields use toggles, enumerations use dropdowns, and numeric/identifier
@@ -244,8 +244,9 @@ Defaults below are declaration defaults, not current server values.
 | --- | --- | --- | --- | --- |
 | Global text chat | `zp_chat_all` | `1` | toggle | live |
 | Cross-team voice chat | `zp_voice_all` | `1` | toggle | live |
-| Proximity voice chat | `zp_voice_local` | `1` | toggle | live |
+| Proximity voice chat (3D) | `zp_voice_local` | `1` | toggle | live |
 | Voice range (map units) | `zp_voice_radius` | `1000` | number | live |
+| Bot 3D voice test | `zp_voice_bot_test` | `0` | toggle | live |
 | Allow hearing dead players | `zp_can_hear_death` | `0` | toggle | live |
 | Allow reading dead players' chat | `zp_can_see_death` | `0` | toggle | live |
 | Spectate teammates only | `zp_spectate_team_only` | `1` | toggle | event |
@@ -260,13 +261,22 @@ non-finite console values use the default of 1000. This also applies to eligible
 dead players and spectators, using their player entity positions.
 
 Existing team, realistic-mode, and dead-player permissions still decide who may
-hear whom. `zp_voice_all` controls cross-team permission rather than distance.
-Setting `zp_voice_local 0` restores the previous non-positional voice behavior
-while keeping those permissions. Both new options are archived and available
-under the server settings' communication category, with changes applied live.
-The engine's second [PlayerCanHearPlayersVoice return value](https://wiki.facepunch.com/gmod/GM:PlayerCanHearPlayersVoice)
-enables 3D audio. Direction, volume attenuation, and microphone playback still
-require a multiplayer test in Garry's Mod.
+hear whom. `zp_voice_all` controls cross-team permission. Enable 3D voice with
+`zp_voice_local 1` or select **Proximity voice chat (3D)** in this category.
+`zp_voice_local 0` restores 2D voice at any distance, subject to the same
+permissions. The proximity and range settings are archived. The menu and
+`/cvars` list localized instructions for all three voice controls. Garry's Mod
+enables 3D audio through the voice hook's second return value.
+[Garry's Mod voice hook](https://wiki.facepunch.com/gmod/GM:PlayerCanHearPlayersVoice)
+
+To test with a bot, start a multiplayer session with at least two slots and add
+an idle bot with `zp_addbot 1` as a superadmin or from the server console. With
+proximity voice enabled, set `zp_voice_bot_test 1` or enable **Bot 3D voice test**
+in this category. Every three seconds, one living bot beeps from its position for
+players who can hear it under the voice rules. Circle the bot and cross the
+configured range to check direction and delivery. Set `zp_voice_bot_test 0` when
+finished. The beep uses positional game audio. Check microphone playback and its
+attenuation in a multiplayer session with two clients.
 
 ### Bot AI and training
 

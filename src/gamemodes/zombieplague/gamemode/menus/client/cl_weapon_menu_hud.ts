@@ -1,4 +1,5 @@
 export {};
+const { addWeaponGrid } = include("cl_weapon_grid.lua") as typeof import("../../weapons/client/cl_weapon_grid");
 const phrase = (id: string): string => language.GetPhrase("zombieplague.weaponmenu" + id);
 const categories: readonly ZPWeaponMenuCategory[] = ["primary", "secondary", "melee"];
 const weaponName = (entry: ZPWeaponMenuEntry): string => entry.NamePhrase ? language.GetPhrase(entry.NamePhrase) : entry.Name;
@@ -108,11 +109,11 @@ class WeaponMenuHUD implements ZPWeaponMenuPresentation {
         content.SetSize(width - 32, height - contentY - 40);
         content.Paint = () => {};
         const w = width - 32, h = height - contentY - 40, footerHeight = compact ? 56 : 90;
-        const horizontal = compact || (this.style === "hl2" && height >= 450);
+        const horizontal = compact ? w < 400 : this.style === "hl2" && height >= 450;
         const categoryWidth = horizontal ? Math.floor((w - 24) / 3) : Math.min(176, w * 0.3);
         categories.forEach((kind, index) => {
             const x = horizontal ? index * (categoryWidth + 12) : 0;
-            const y = horizontal ? 0 : index * 62;
+            const y = horizontal ? 0 : index * (compact ? 38 : 62);
             this.Button(content, phrase(kind), x, y, categoryWidth, compact ? 30 : 48,
                 () => this.actions?.SetCategory(kind), kind === state.Category);
         });
@@ -121,12 +122,18 @@ class WeaponMenuHUD implements ZPWeaponMenuPresentation {
         const scroll = vgui.Create("DScrollPanel", content);
         scroll.SetPos(listX, listY);
         scroll.SetSize(listWidth, listHeight);
+        ZPMenuControls.ScrollPanel(scroll, this.palette, this.style === "cs16");
         const query = state.Search.trim().toLowerCase();
         const entries = state.Snapshot?.Entries.filter(entry => entry.Kind === state.Category &&
             (state.Family === "all" || entry.Family === state.Family) && weaponName(entry).toLowerCase().includes(query)) ?? [];
-        const columns = horizontal && listWidth >= 560 ? 2 : 1;
-        const cardWidth = Math.floor((listWidth - 20 - (columns - 1) * 10) / columns);
-        entries.forEach((entry, index) => this.WeaponCard(scroll, entry, index, columns, cardWidth));
+        addWeaponGrid(scroll, entries.map(entry => {
+            const name = weaponName(entry), selected = state.Snapshot?.Selected[entry.Kind] === entry.ID;
+            const details = [name];
+            if (selected) details.push(phrase("selected"));
+            if (entry.Description) details.push(language.GetPhrase(entry.Description));
+            return { ID: entry.ID, Name: name, Selected: selected, Tooltip: details.join("\n") };
+        }), { Width: listWidth - 20, Height: Math.min(104, listHeight), Palette: this.palette,
+            Square: this.style === "cs16", Enabled: !state.Pending }, id => this.actions?.Select(id));
         if (entries.length === 0) {
             const label = scroll.Add("DLabel");
             label.SetText(phrase(state.Pending ? "waiting" : "empty"));
@@ -155,28 +162,6 @@ class WeaponMenuHUD implements ZPWeaponMenuPresentation {
         // Newly created buttons must not take keyboard focus from gameplay either.
         // New list buttons do not capture input; the persistent search keeps its focus.
         content.SetKeyboardInputEnabled(false);
-    }
-
-    private WeaponCard(parent: GLuaPanel, entry: ZPWeaponMenuEntry, index: number, columns: number, width: number): void {
-        const button = parent.Add("DButton");
-        if (entry.Description) button.SetTooltip(language.GetPhrase(entry.Description));
-        button.SetText("");
-        const height = this.style === "cs16" ? 54 : 66;
-        button.SetPos((index % columns) * (width + 10), Math.floor(index / columns) * (height + 10));
-        button.SetSize(width, height);
-        button.Paint = (w, h) => {
-            const state = this.state;
-            const selected = state?.Snapshot?.Selected[entry.Kind] === entry.ID;
-            const color = selected ? this.palette.Accent : this.palette.Panel;
-            draw.RoundedBox(this.style === "cs16" ? 0 : 4, 0, 0, w, h, color);
-            if (button.IsHovered() && !selected)
-                draw.RoundedBox(0, 0, 0, 3, h, this.palette.Accent);
-            const textColor = selected ? Color(12, 18, 22) : this.palette.Text;
-            this.Text(weaponName(entry), "Trebuchet18", 14, 10, textColor);
-            this.Text(phrase(selected ? "selected" : state?.Pending ? "waiting" : "choose"), "DermaDefault", 14, height - 22,
-                selected ? textColor : this.palette.Muted);
-        };
-        button.DoClick = () => this.actions?.Select(entry.ID);
     }
 
     Destroy(): void {

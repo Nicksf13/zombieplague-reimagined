@@ -16,6 +16,7 @@ export class WeaponManager implements ZPServerWeaponManager {
     MeleeWeapons: ZPWeaponRegistry = {};
     WeaponsMultiplier: Record<string, number> = {};
     ServerWeapons: string[] = [...NATIVE_WEAPONS];
+    private definedWeapons: Record<string, true | undefined> = {};
     SearchWeapons(): void {
         for (const weapon of weapons.GetList())
             this.ServerWeapons.push(weapon.ClassName);
@@ -30,11 +31,14 @@ export class WeaponManager implements ZPServerWeaponManager {
                 Utils.Print(WARNING_MESSAGE, "Cannot load: '" + path + "', unknown 'WeaponID'!");
             else if (!this.IsValidWeaponType(definition.WeaponType))
                 Utils.Print(WARNING_MESSAGE, "Cannot load: '" + path + "', Invalid weapon type!");
-            else if (isRegistered(definition) && this.ServerHasWeapon(definition.WeaponID) && definition.ShouldBeEnabled()) {
-                this.AddWeapon(definition, definition.WeaponType);
+            else if (isRegistered(definition)) {
+                this.definedWeapons[definition.WeaponID] = true;
+                if (this.ServerHasWeapon(definition.WeaponID) && definition.ShouldBeEnabled())
+                    this.AddWeapon(definition, definition.WeaponType);
             }
         }
     }
+    HasWeaponDefinition(id: string): boolean { return this.definedWeapons[id] === true; }
     ServerHasWeapon(id: string): boolean { return this.ServerWeapons.includes(id); }
     IsChoosableWeapon(id: string): boolean {
         for (const [, weapon] of pairs(this.PrimaryWeapons))

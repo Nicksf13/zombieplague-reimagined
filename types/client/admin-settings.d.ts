@@ -1,4 +1,4 @@
-type ZPAdminPage = "admin" | "settings" | "environment" | "cvars" | "bots" | "botadd" | "population" | "rounds" | "recording" | "tools";
+type ZPAdminPage = "admin" | "settings" | "environment" | "cvars" | "bots" | "botadd" | "population" | "rounds" | "recording" | "tools" | "content" | "weapons";
 interface ZPBotRecordingState {
     Enabled: boolean; Seconds: number; Path: string; Feedback: string; Ready: boolean; Pending: boolean;
 }
@@ -26,6 +26,8 @@ interface ZPBotPopulationState {
     readonly Feedback: string;
 }
 interface ZPAdminState {
+    readonly Weapons: import("../../src/gamemodes/zombieplague/gamemode/weapons/client/cl_admin_weapons").WeaponAdminState;
+    readonly CanManageContent: boolean;
     readonly Recording: ZPBotRecordingState;
     readonly Rounds: ZPAdminRoundsState;
     readonly Cvars: ZPServerCvarClientState;
@@ -39,16 +41,19 @@ interface ZPAdminState {
     readonly Feedback: string;
     readonly CanAddBot: boolean;
     readonly BotCount: number;
+    readonly BotKind: ZPBotKind;
     readonly BotMetrics?: ZPBotMetricsSnapshot;
     readonly BotMetricsLoading: boolean;
     readonly BotPopulation: ZPBotPopulationState;
 }
 interface ZPAdminActions extends ZPServerCvarActions {
+    readonly WeaponEditor: import("../../src/gamemodes/zombieplague/gamemode/weapons/client/cl_admin_weapons").WeaponAdminActions;
     RecordingAction(this: ZPAdminActions, action: number): void;
     StartRound(this: ZPAdminActions, id: string): void;
     RefreshRounds(this: ZPAdminActions): void;
     AddBot(this: ZPAdminActions): void;
     SetBotCount(this: ZPAdminActions, count: number): void;
+    SetBotKind(this: ZPAdminActions, kind: ZPBotKind): void;
     BotPage(this: ZPAdminActions, direction: number): void;
     ToggleBotPopulation(this: ZPAdminActions): void;
     SetBotPopulationTarget(this: ZPAdminActions, target: number): void;
@@ -58,11 +63,13 @@ interface ZPAdminActions extends ZPServerCvarActions {
     Save(this: ZPAdminActions): void;
     Refresh(this: ZPAdminActions): void;
     ConfirmReload(this: ZPAdminActions): void;
+    ConfirmWeaponRemoval(this: ZPAdminActions): void;
     Back(this: ZPAdminActions): void;
     Close(this: ZPAdminActions): void;
 }
 interface ZPAdminPresentation {
     ConfirmReload(this: ZPAdminPresentation, action: ZPAction): GLuaPanel;
+    ConfirmWeaponRemoval(this: ZPAdminPresentation, id: string, action: ZPAction): GLuaPanel;
     Open(this: ZPAdminPresentation, state: ZPAdminState, actions: ZPAdminActions): void;
     Update(this: ZPAdminPresentation, state: ZPAdminState): void;
     Destroy(this: ZPAdminPresentation): void;

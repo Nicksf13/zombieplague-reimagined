@@ -179,5 +179,12 @@
 			"type"      "Numeric"
 			"default"   "10"
 		}
+		21
+		{
+			"name"      "zp_bot_fill_target"
+			"text"      "#zombieplague.botfilltarget"
+			"type"      "Numeric"
+			"default"   "0"
+		}
     }
 }

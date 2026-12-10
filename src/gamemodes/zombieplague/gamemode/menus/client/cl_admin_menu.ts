@@ -3,7 +3,9 @@ const { BotRecordingClient } = include("cl_bot_recording.lua") as typeof import(
 const { BotPopulationClient } = include("cl_bot_population.lua") as typeof import("../../bots/client/cl_bot_population");
 const { ServerCvarsClient } = include("cl_server_cvars.lua") as typeof import("./cl_server_cvars");
 const { AdminRoundsClient } = include("cl_admin_rounds.lua") as typeof import("./cl_admin_rounds");
+const { AdminWeaponsClient } = include("cl_admin_weapons.lua") as typeof import("../../weapons/client/cl_admin_weapons");
 export class AdminMenuController implements ZPAdminController {
+    readonly WeaponEditor = new AdminWeaponsClient(() => this.Update());
     private recording = new BotRecordingClient(() => this.Update());
     private diagnostics = new BotMetricsClient(() => this.Update());
     private population = new BotPopulationClient(() => this.Update());
@@ -12,6 +14,7 @@ export class AdminMenuController implements ZPAdminController {
     private opened = false;
     private page: ZPAdminPage = "admin";
     private botCount = 1;
+    private botKind: ZPBotKind = "adaptive";
     private presentation: ZPAdminPresentation | undefined;
     private confirmation: GLuaPanel | undefined;
     private values: string[] = ZPAdminConfig.Entries.map(entry => entry.Default);
@@ -25,17 +28,19 @@ export class AdminMenuController implements ZPAdminController {
 
     GetState(): ZPAdminState {
         return { Recording: this.recording.State(), ...this.diagnostics.State(), Rounds: this.rounds.State(), Cvars: this.cvars.State(), BotPopulation: this.population.State(), Page: this.page, Values: [...this.values], Pending: this.pending !== undefined,
+            Weapons: this.WeaponEditor.State(), CanManageContent: this.CanManageContent(),
             Ready: this.revision > 0, Dirty: this.revision > 0 && ZPAdminConfig.Entries.some((entry, index) => {
                 const value = this.values[index] ?? "", normalized = ZPAdminConfig.Normalize(entry, value);
                 const saved = this.saved[index];
                 return entry.Kind === "exposure" && normalized !== undefined && saved !== undefined ?
                     Number(normalized) !== Number(saved) : (normalized ?? value) !== saved;
             }),
-            ReloadRequired: this.reloadRequired, CanReload: this.token > 0, Feedback: this.feedback, BotCount: this.botCount,
+            ReloadRequired: this.reloadRequired, CanReload: this.token > 0, Feedback: this.feedback, BotCount: this.botCount, BotKind: this.botKind,
             CanAddBot: this.Allowed() && GetGlobalBool("ZPTestBotsEnabled", false) && LocalPlayer().IsSuperAdmin() && !game.SinglePlayer() };
     }
     private Update(): void { if (this.opened) this.presentation?.Update(this.GetState()); }
     private Allowed(): boolean { const player = LocalPlayer(); return IsValid(player) && player.IsAdmin(); }
+    private CanManageContent(): boolean { const player = LocalPlayer(); return IsValid(player) && player.IsSuperAdmin(); }
     private CloseConfirmation(): void {
         if (this.confirmation && IsValid(this.confirmation)) this.confirmation.Remove();
         this.confirmation = undefined;
@@ -51,6 +56,7 @@ export class AdminMenuController implements ZPAdminController {
         this.diagnostics.Stop();
         this.population.Stop();
         this.rounds.Stop();
+        this.WeaponEditor.Stop();
         this.page = "admin";
         this.Rebuild();
     }
@@ -59,14 +65,16 @@ export class AdminMenuController implements ZPAdminController {
         this.CloseConfirmation();
         this.presentation?.Destroy();
         const theme = ZPThemes.GetTheme();
-        this.presentation = theme ? ZPCreateAdminHUD(theme.Palette, ZPThemes.GetActiveID() === "cs16") : undefined;
+        this.presentation = theme ? ZPCreateAdminHUD(theme.Palette, theme.Square ?? (ZPThemes.GetActiveID() === "cs16")) : undefined;
         this.presentation?.Open(this.GetState(), this);
     }
     Navigate(page: ZPAdminPage): void {
         if (!this.opened || !this.Allowed()) return;
         if (page === "population" && !this.GetState().CanAddBot) return;
         if (page === "recording" && !LocalPlayer().IsSuperAdmin()) return;
+        if ((page === "content" || page === "weapons") && !this.CanManageContent()) return;
         this.recording.Stop();
+        this.WeaponEditor.Stop();
         this.page = page;
         if (page !== "cvars") this.cvars.Suspend();
         this.diagnostics.Stop();
@@ -78,23 +86,33 @@ export class AdminMenuController implements ZPAdminController {
         if (page === "botadd") this.diagnostics.Start();
         if (page === "population") this.population.Start();
         if (page === "recording") this.recording.Start();
+        if (page === "weapons") this.WeaponEditor.Open();
     }
     RecordingAction(action: number): void { if (this.opened && this.page === "recording") this.recording.Action(action); }
     Back(): void {
-        if (this.page === "population") this.Navigate("botadd");
+        if (this.page === "weapons") {
+            this.CloseConfirmation();
+            if (!this.WeaponEditor.Back()) this.Navigate("content");
+        }
+        else if (this.page === "population") this.Navigate("botadd");
         else if (this.page === "botadd" || this.page === "recording" || this.page === "tools") this.Navigate("bots");
         else if (this.page === "environment" || this.page === "cvars") this.Navigate("settings");
-        else if (this.page === "settings" || this.page === "bots" || this.page === "rounds") this.Navigate("admin");
+        else if (this.page === "settings" || this.page === "bots" || this.page === "rounds" || this.page === "content") this.Navigate("admin");
         else { this.Close(); ZPMainMenu.Open(); }
     }
     SetBotCount(count: number): void {
         if (!this.opened || this.page !== "botadd" || !this.GetState().CanAddBot || typeof count !== "number" || count !== count || count < 1 || count > 16 || count % 1 !== 0) return;
         this.botCount = count; this.Update();
     }
+    SetBotKind(kind: ZPBotKind): void {
+        if (!this.opened || this.page !== "botadd" || !this.GetState().CanAddBot || (kind !== "adaptive" && kind !== "basic")) return;
+        this.botKind = kind; this.Update();
+    }
     AddBot(): void {
         if (!this.opened || this.page !== "botadd" || !this.GetState().CanAddBot) return;
         // Reuse the server command's permission, slot and argument validation.
-        RunConsoleCommand("zp_addaibot", tostring(this.botCount));
+        if (this.botKind === "basic") RunConsoleCommand("zp_addaibot", tostring(this.botCount), "basic");
+        else RunConsoleCommand("zp_addaibot", tostring(this.botCount));
     }
     BotPage(direction: number): void { if (this.opened && this.page === "botadd") this.diagnostics.Page(direction); }
     ToggleBotPopulation(): void { if (this.opened && this.page === "population") this.population.SetEnabled(!this.population.State().Enabled); }
@@ -121,6 +139,7 @@ export class AdminMenuController implements ZPAdminController {
         this.population.Stop();
         this.cvars.Stop();
         this.rounds.Stop();
+        this.WeaponEditor.Stop();
         this.CloseConfirmation();
         this.presentation?.Destroy(); this.presentation = undefined;
         // Replies to a closed menu are ignored and never reopen it.
@@ -157,6 +176,17 @@ export class AdminMenuController implements ZPAdminController {
         net.WriteUInt(this.revision, 31);
         for (const value of values) net.WriteString(value);
         net.SendToServer(); this.Update();
+    }
+    ConfirmWeaponRemoval(): void {
+        if (!this.opened || this.page !== "weapons" || !this.CanManageContent()) return;
+        const { Form, Catalog, Pending, Query } = this.WeaponEditor.State();
+        if (!Form || !Catalog || Pending || Query.Available) return;
+        const id = Form.WeaponID, revision = Catalog.Revision;
+        this.CloseConfirmation();
+        this.confirmation = this.presentation?.ConfirmWeaponRemoval(id, () => {
+            this.confirmation = undefined;
+            this.WeaponEditor.Remove(id, revision);
+        });
     }
     ConfirmReload(): void {
         if (this.page === "cvars") {
@@ -204,11 +234,13 @@ export class AdminMenuController implements ZPAdminController {
     Tick(): void {
         if (!this.opened) return;
         if (!this.Allowed() || input.IsKeyDown(KEY_ESCAPE)) { this.Close(); return; }
+        if ((this.page === "content" || this.page === "weapons") && !this.CanManageContent()) { this.Navigate("admin"); return; }
         if (this.page === "botadd") this.diagnostics.Tick();
         if (this.page === "population") this.population.Tick();
         if (this.page === "recording") this.recording.Tick();
         this.cvars.Tick();
         this.rounds.Tick();
+        if (this.page === "weapons") this.WeaponEditor.Tick();
         if (this.pending && CurTime() > this.pending.Deadline) {
             this.pending = undefined;
             this.token = 0;
@@ -225,6 +257,7 @@ ZPMainMenu.RegisterOption({ ID: "admin", Label: "zombieplague.admintitle",
     }, Action: () => controller.Open() });
 net.Receive("ZPAdminSettingsReply", length => controller.Receive(length));
 net.Receive("ZPAdminRoundsReply", length => controller.ReceiveRounds(length));
+net.Receive("ZPAdminWeaponsReply", length => controller.WeaponEditor.Receive(length));
 net.Receive("ZPServerCvarsReply", length => controller.ReceiveCvars(length));
 net.Receive("ZPBotPopulationReply", length => controller.ReceivePopulation(length));
 hook.Add("Think", "ZPAdminMenu", () => controller.Tick());

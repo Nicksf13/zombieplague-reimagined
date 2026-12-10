@@ -2,7 +2,7 @@ import type { BotMetricsCard as CardType } from "./cl_bot_metrics_card";
 const { BotMetricsCard } = include("cl_bot_metrics_card.lua") as typeof import("./cl_bot_metrics_card");
 const phrase = (key: string): string => language.GetPhrase("zombieplague.botmetrics" + key);
 const enabled = (value: boolean): string => language.GetPhrase("zombieplague.settings" + (value ? "enabled" : "disabled"));
-interface MetricsRow { ID: number; Card: CardType; }
+interface MetricsRow { ID: number; Kind: ZPBotKind; Card: CardType; }
 interface MetricsViewContract { Update(state: ZPAdminState): void; Destroy(): void; }
 export class BotMetricsView implements MetricsViewContract {
     private panel: GLuaPanel;
@@ -54,8 +54,9 @@ export class BotMetricsView implements MetricsViewContract {
         data.forEach(entry => {
             wanted[entry.ID] = true;
             let row = this.rows[entry.ID];
-            if (!row) {
-                row = { ID: entry.ID, Card: new BotMetricsCard(this.panel, entry, this.width, this.palette, this.square, () => this.Layout()) };
+            if (!row || row.Kind !== entry.Kind) {
+                row?.Card.Destroy();
+                row = { ID: entry.ID, Kind: entry.Kind, Card: new BotMetricsCard(this.panel, entry, this.width, this.palette, this.square, () => this.Layout()) };
                 this.rows[entry.ID] = row;
             }
             // Keep cards alive during polling so native scrolling and pointer position remain stable.

@@ -10,13 +10,14 @@ local botsEnabled=true
 GetGlobalBool=function(name,fallback) assert(name=="ZPTestBotsEnabled"); return botsEnabled end
 game={SinglePlayer=function() return singleplayer end}
 local botCommands={}
-RunConsoleCommand=function(name,count) botCommands[#botCommands+1]={name,count} end
+RunConsoleCommand=function(...) botCommands[#botCommands+1]={...} end
 surface.SetFont=function() end
 surface.GetTextSize=function(text) return #text*8,16 end
 function viewer:IsAdmin() return self.admin end
 function viewer:IsSuperAdmin() return self.superadmin end
 function panelMeta:SetEnabled(value) self.enabled=value end
 function panelMeta:SetWrap(value) self.wrap=value end
+function panelMeta:SetScroll(value) self.scroll=value end
 function panelMeta:SetFont(value) self.font=value end
 function panelMeta:SetText(value) self.text=value end
 function panelMeta:GetValue() return self.text or "" end
@@ -51,6 +52,207 @@ local function activeFrame()
     end
 end
 `;
+
+test("content navigation and the shared weapon form honor permissions, themes and server replies", () => run(setup + `
+    local function weaponState() return ZPAdminMenu:GetState().Weapons end
+    local function findPanel(kind, value)
+        for _,panel in ipairs(panels) do
+            if not panel.removed and panel.kind==kind and (not value or panel.text==value or panel.tooltip==value) then return panel end
+        end
+    end
+    local function weaponsReply(code, catalog, id)
+        readTable={Version=1,RequestID=id or sent[3],Code=code,Catalog=catalog}
+        receivers.ZPAdminWeaponsReply(2000)
+    end
+    net.WriteDouble=net.WriteUInt
+    viewer.superadmin=false
+    ZPAdminMenu:Open(); ZPAdminMenu:Navigate("content"); ZPAdminMenu:Navigate("weapons")
+    assert(ZPAdminMenu:GetState().Page=="admin" and requests==0)
+    viewer.superadmin=true
+    ZPAdminMenu:Rebuild(); activeFrame().children[3].children[4]:DoClick()
+    assert(ZPAdminMenu:GetState().Page=="content")
+    activeFrame().children[3].children[1]:DoClick()
+    assert(sent[1]=="ZPAdminWeaponsList" and sent[4]==false and weaponState().Pending)
+    local entry={WeaponID="addon_carbine",PrettyName="Field Carbine",WeaponType=1,Family="other",DamageMultiplier=1,Order=100}
+    local empty={Entries={},Page=1,Revision=1,HasNext=false}
+    weaponsReply("catalog",empty,sent[3]+1); assert(weaponState().Pending)
+    weaponsReply("catalog",empty)
+    findPanel("DButton","zombieplague.adminweaponsavailable"):DoClick(); assert(sent[4]==true)
+    weaponsReply("catalog",{Entries={entry},Page=1,Revision=1,HasNext=false})
+    local search=findPanel("DTextEntry")
+    assert(search.placeholder=="zombieplague.weaponmenusearch")
+    search:SetText("carbine"); search:OnEnter(); assert(sent[6]=="carbine")
+    weaponsReply("catalog",{Entries={entry},Page=1,Revision=1,HasNext=false})
+    findPanel("DButton","Field Carbine  ·  addon_carbine"):DoClick()
+    assert(findPanel("DLabel","zombieplague.adminweaponadd"))
+    local draftName=findPanel("DTextEntry","Field Carbine")
+    draftName:SetText("Patrol Carbine"); draftName:OnChange()
+    local damage=findPanel("DTextEntry","1")
+    damage:SetText("1,5"); damage:OnChange()
+    local slot=findPanel("DComboBox","zombieplague.weaponmenuprimary")
+    slot:OnSelect(2,"zombieplague.weaponmenusecondary",2)
+    for _,theme in ipairs({"classic","hl2","cs16"}) do
+        ZPThemes:UseTheme(theme); ZPAdminMenu:Rebuild(); paintAll()
+        assert(findPanel("DComboBox","zombieplague.weaponmenusecondary").OnMenuOpened)
+        assert(findPanel("DTextEntry","Patrol Carbine").Paint and weaponState().Form.WeaponType==2)
+    end
+    local save=findPanel("DButton","zombieplague.adminsave")
+    save:DoClick(); assert(sent[1]=="ZPAdminWeaponsSave" and sent[5] and sent[6]=="addon_carbine")
+    assert(sent[7]=="Patrol Carbine" and sent[8]==2 and sent[10]==1.5 and not save:IsEnabled())
+    weaponsReply("storage"); assert(weaponState().Form and save:IsEnabled())
+    save:DoClick(); weaponsReply("saved")
+    assert(not weaponState().Form and weaponState().Feedback=="zombieplague.adminsaved")
+    assert(sent[1]=="ZPAdminWeaponsList" and sent[4]==true)
+    weaponsReply("catalog",{Entries={},Page=1,Revision=2,HasNext=false})
+    findPanel("DButton","zombieplague.adminweaponsregistered"):DoClick()
+    weaponsReply("catalog",{Entries={entry},Page=1,Revision=2,HasNext=false})
+    findPanel("DButton","Field Carbine  ·  addon_carbine"):DoClick()
+    assert(findPanel("DLabel","zombieplague.adminweaponedit"))
+    ZPAdminMenu:Back(); assert(not weaponState().Form and ZPAdminMenu:GetState().Page=="weapons")
+    viewer.superadmin=false; hooks.Think.ZPAdminMenu()
+    assert(ZPAdminMenu:GetState().Page=="admin" and not weaponState().Catalog)
+`));
+
+test("weapon removal requires confirmation, keeps the form after rejection, and refreshes after success", () => run(setup + `
+    language.GetPhrase=function(key)
+        if key=="zombieplague.adminweaponremovewarning" then return "Remove %s from the loadout selector?" end
+        return key
+    end
+    local id="weapon_ar2"
+    local entry={WeaponID=id,PrettyName="AR2",WeaponType=1,Family="rifle",DamageMultiplier=1,Order=100}
+    local function replyWeapons(code, catalog)
+        readTable={Version=1,RequestID=sent[3],Code=code,Catalog=catalog}
+        receivers.ZPAdminWeaponsReply(2000)
+    end
+    local function openRemoval()
+        for _,panel in ipairs(panels) do
+            if panel.tooltip=="zombieplague.adminweaponremove" and not panel.removed then
+                panel:DoClick(); return dialogs[#dialogs]
+            end
+        end
+    end
+    ZPAdminMenu:Open(); ZPAdminMenu:Navigate("content"); ZPAdminMenu:Navigate("weapons")
+    replyWeapons("catalog",{Entries={entry},Page=1,Revision=3,HasNext=false})
+    ZPAdminMenu.WeaponEditor:Edit(id)
+    local before=requests
+    local dialog=openRemoval(); paintAll()
+    assert(dialog.modal and dialog.children[2].text=="Remove "..id.." from the loadout selector?" and requests==before)
+    dialog.children[3]:DoClick()
+    dialog.children[4]:DoClick()
+    assert(dialog.removed and requests==before)
+
+    dialog=openRemoval(); dialog.children[4]:DoClick()
+    assert(requests==before+1 and sent[1]=="ZPAdminWeaponsRemove" and sent[4]==3 and sent[5]==id)
+    replyWeapons("storage")
+    assert(ZPAdminMenu:GetState().Weapons.Form.WeaponID==id)
+    dialog=openRemoval(); dialog.children[4]:DoClick()
+    replyWeapons("saved"); assert(ZPAdminMenu:GetState().Weapons.Pending)
+    replyWeapons("removed")
+    assert(sent[1]=="ZPAdminWeaponsList" and sent[4]==false)
+    replyWeapons("catalog",{Entries={},Page=1,Revision=4,HasNext=false})
+    local state=ZPAdminMenu:GetState().Weapons
+    assert(not state.Form and state.Feedback=="zombieplague.adminweaponremoved" and #state.Catalog.Entries==0)
+    ZPAdminMenu.WeaponEditor:List(true,"",1)
+    replyWeapons("catalog",{Entries={entry},Page=1,Revision=4,HasNext=false})
+    ZPAdminMenu.WeaponEditor:Edit(id)
+    assert(ZPAdminMenu:GetState().Weapons.Form and not openRemoval())
+`));
+
+test("content weapon cards use the addon theme geometry and open the matching weapon", () => run(setup + `
+    local base=ZPThemes:GetTheme()
+    local palette={Accent=Color(128,224,214),Panel=Color(30,50,60),Surface=Color(20,37,46),Text=Color(245,249,251),Muted=Color(149,179,188)}
+    ZPThemes:RegisterTheme("addongrid",{Name="Addon",Palette=palette,Square=true,CreateWeaponMenu=base.CreateWeaponMenu,PaintPlayerHUD=base.PaintPlayerHUD})
+    assert(ZPThemes:UseTheme("addongrid"))
+    ZPAdminMenu:Open(); ZPAdminMenu:Navigate("content"); ZPAdminMenu:Navigate("weapons")
+    local entries={
+        {WeaponID="weapon_ar2",PrettyName="Pulse Rifle",WeaponType=1,Family="rifle",DamageMultiplier=1,Order=100},
+        {WeaponID="weapon_smg1",PrettyName="SMG",WeaponType=1,Family="smg",DamageMultiplier=1,Order=100},
+    }
+    readTable={Version=1,RequestID=sent[3],Code="catalog",Catalog={Entries=entries,Page=1,Revision=1,HasNext=false}}
+    receivers.ZPAdminWeaponsReply(2000)
+    local tiles={}
+    for _,panel in ipairs(panels) do
+        if not panel.removed and (panel.tooltip=="Pulse Rifle  ·  weapon_ar2" or panel.tooltip=="SMG  ·  weapon_smg1") then
+            tiles[#tiles+1]=panel
+        end
+    end
+    assert(#tiles==2 and tiles[2].x>tiles[1].x and tiles[2].y==tiles[1].y)
+    local border,name
+    draw.RoundedBox=function(radius,x,y,w,h,color)
+        assert(radius==0); if x==0 and y==0 then border=color end
+    end
+    draw.DrawText=function(text) name=text end
+    tiles[2]:RequestFocus(); tiles[2]:Paint(tiles[2].w,tiles[2].h)
+    assert(border==palette.Accent and name=="SMG")
+    tiles[2]:DoClick()
+    assert(ZPAdminMenu:GetState().Weapons.Form.WeaponID=="weapon_smg1")
+`));
+
+const weaponSearchSetup = setup + `
+    local searchTime=10
+    function SysTime() return searchTime end
+    local function advanceSearch(time)
+        searchTime=time; hooks.Think.ZPAdminMenu()
+    end
+    local function weaponControl(kind, caption)
+        for _,panel in ipairs(panels) do
+            if panel.kind==kind and not panel.removed and (panel.tooltip==caption or panel.placeholder==caption) then return panel end
+        end
+        error(caption)
+    end
+    local function searchField()
+        return weaponControl("DTextEntry","zombieplague.weaponmenusearch")
+    end
+    local function typeSearch(text)
+        local field=searchField(); field:SetText(text); field:OnChange()
+        return field
+    end
+    local function replyCatalog(page, hasNext)
+        readTable={Version=1,RequestID=sent[3],Code="catalog",Catalog={Entries={},Page=page,Revision=1,HasNext=hasNext}}
+        receivers.ZPAdminWeaponsReply(2000)
+    end
+    ZPAdminMenu:Open(); ZPAdminMenu:Navigate("content"); ZPAdminMenu:Navigate("weapons")
+`;
+
+test("both weapon lists search half a second after the last edit and start on page one", () => run(weaponSearchSetup + `
+    replyCatalog(1,true)
+    weaponControl("DButton","zombieplague.botmetricsnext"):DoClick()
+    assert(sent[5]==2); replyCatalog(2,true)
+    local before=requests
+    typeSearch("ca"); advanceSearch(10.25); typeSearch("carbine")
+    ZPThemes:UseTheme("cs16"); ZPAdminMenu:Rebuild()
+    assert(searchField():GetValue()=="carbine")
+    advanceSearch(10.74); assert(requests==before)
+    advanceSearch(10.75); assert(requests==before+1 and sent[4]==false and sent[5]==1 and sent[6]=="carbine")
+    replyCatalog(1,false)
+
+    weaponControl("DButton","zombieplague.adminweaponsavailable"):DoClick()
+    assert(sent[4]==true and sent[6]=="carbine"); replyCatalog(1,false)
+    before=requests
+    typeSearch("pistol"); advanceSearch(11.24); assert(requests==before)
+    advanceSearch(11.25); assert(requests==before+1 and sent[4]==true and sent[5]==1 and sent[6]=="pistol")
+    replyCatalog(1,false)
+    before=requests
+    typeSearch("shotgun"):OnEnter()
+    assert(requests==before+1 and sent[6]=="shotgun"); replyCatalog(1,false)
+    advanceSearch(12); assert(requests==before+1)
+`));
+
+test("weapon search retains the latest text during a request and cancels when leaving the page", () => run(weaponSearchSetup + `
+    local before=requests
+    assert(searchField():IsEnabled())
+    typeSearch("pistol"); advanceSearch(10.5)
+    typeSearch("rifle"); advanceSearch(11)
+    assert(requests==before)
+    replyCatalog(1,false); advanceSearch(11)
+    assert(requests==before+1 and sent[6]=="rifle" and searchField():GetValue()=="rifle")
+    replyCatalog(1,false)
+
+    typeSearch("crossbow"); ZPAdminMenu:Back(); advanceSearch(12)
+    assert(requests==before+1 and ZPAdminMenu:GetState().Page=="content")
+    ZPAdminMenu:Navigate("weapons")
+    assert(sent[6]=="" and searchField():GetValue()=="")
+`));
 
 test("safe points in Tools equip a dedicated weapon and close the admin frame", () => run(setup + `
     local equipped=0; ZPBotSafeEditor={Open=function() equipped=equipped+1 end}
@@ -152,8 +354,11 @@ test("bots page offers only AI creation with a bounded quantity in every theme",
         assert(content.children[1].text=="zombieplague.adminbotshelp")
         local quantity=content.children[2].children[2]
         assert(quantity.kind=="DComboBox" and #quantity.choices==16 and quantity.text=="1")
+        local kind=content.children[2].children[4]
+        assert(kind.kind=="DComboBox" and kind.OnMenuOpened and #kind.choices==2)
+        assert(kind.choices[1][2]=="adaptive" and kind.choices[2][2]=="basic")
         content.children[3]:DoClick()
-        assert(botCommands[#botCommands][1]=="zp_addaibot" and botCommands[#botCommands][2]=="1")
+        assert(botCommands[#botCommands][1]=="zp_addaibot" and botCommands[#botCommands][2]=="1" and not botCommands[#botCommands][3])
         paintAll()
         ZPAdminMenu:Back(); assert(ZPAdminMenu:GetState().Page=="bots")
     end
@@ -166,7 +371,7 @@ test("bots page offers only AI creation with a bounded quantity in every theme",
         ZPAdminMenu:Rebuild()
         assert(not ZPAdminMenu:GetState().CanAddBot)
         local content=activeFrame().children[3]; local button=content.children[3]
-        assert(not button:IsEnabled() and not content.children[2].children[2]:IsEnabled())
+        assert(not button:IsEnabled() and not content.children[2].children[2]:IsEnabled() and not content.children[2].children[4]:IsEnabled())
         button:DoClick(); ZPAdminMenu:AddBot(); assert(#botCommands==3)
     end
     viewer.superadmin=true; singleplayer=false; botsEnabled=true
@@ -174,7 +379,7 @@ test("bots page offers only AI creation with a bounded quantity in every theme",
     viewer.admin=true; ZPAdminMenu:Close(); ZPAdminMenu:AddBot(); assert(#botCommands==3)
 `));
 
-test("AI bot quantity validates integers, survives rebuild and reopening, and cannot change without permission", () => run(setup + `
+test("AI bot quantity and type survive rebuild and reopening and require permission to change", () => run(setup + `
     ZPAdminMenu:Open(); ZPAdminMenu:Navigate("botadd")
     local content=activeFrame().children[3]; local quantity=content.children[2].children[2]
     assert(content.children[2].kind=="DPanel" and quantity.sorted==false)
@@ -182,19 +387,23 @@ test("AI bot quantity validates integers, survives rebuild and reopening, and ca
     quantity:OnSelect(6,"6",6)
     assert(ZPAdminMenu:GetState().BotCount==6 and quantity.text=="6")
     content.children[3]:DoClick(); assert(botCommands[1][1]=="zp_addaibot" and botCommands[1][2]=="6")
+    local kind=content.children[2].children[4]
+    kind:OnSelect(2,"zombieplague.botmetricsbasic","basic")
+    assert(ZPAdminMenu:GetState().BotKind=="basic" and kind.text=="zombieplague.botmetricsbasic")
+    ZPAdminMenu:SetBotKind("test"); assert(ZPAdminMenu:GetState().BotKind=="basic")
     for _,invalid in ipairs({0,-1,1.5,17,0/0,math.huge,"3",{}}) do ZPAdminMenu:SetBotCount(invalid); assert(ZPAdminMenu:GetState().BotCount==6) end
     ZPAdminMenu:Rebuild(); assert(activeFrame().children[3].children[2].children[2].text=="6")
     ZPAdminMenu:Close(); ZPAdminMenu:SetBotCount(2)
     ZPAdminMenu:Open(); ZPAdminMenu:Navigate("botadd"); assert(ZPAdminMenu:GetState().BotCount==6)
-    ZPAdminMenu:SetBotCount(16); ZPAdminMenu:AddBot(); assert(botCommands[2][2]=="16")
-    viewer.superadmin=false; ZPAdminMenu:SetBotCount(2); ZPAdminMenu:AddBot()
-    assert(ZPAdminMenu:GetState().BotCount==16 and #botCommands==2)
+    ZPAdminMenu:SetBotCount(16); ZPAdminMenu:AddBot(); assert(botCommands[2][2]=="16" and botCommands[2][3]=="basic")
+    viewer.superadmin=false; ZPAdminMenu:SetBotCount(2); ZPAdminMenu:SetBotKind("adaptive"); ZPAdminMenu:AddBot()
+    assert(ZPAdminMenu:GetState().BotCount==16 and ZPAdminMenu:GetState().BotKind=="basic" and #botCommands==2)
 `));
 
 test("Bots groups creation, boost editing and history without starting diagnostics on the hub", () => run(setup + `
     for _,theme in ipairs({"classic","hl2","cs16"}) do
         ZPThemes:UseTheme(theme); ZPAdminMenu:Open()
-        assert(#activeFrame().children[3].children==3)
+        assert(#activeFrame().children[3].children==4)
         local before=requests
         ZPAdminMenu:Navigate("bots"); assert(requests==before)
         local choices=activeFrame().children[3].children

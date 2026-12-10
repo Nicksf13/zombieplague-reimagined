@@ -1,6 +1,12 @@
 # Weapon selection
 
 The weapon menu filters the enabled server catalog by display name and family.
+The built-in themes present the catalog as a grid of weapon icons and names.
+Tiles use a SWEP's icon override, its entity thumbnail, or its selection texture
+in that order, with a generic weapon icon for missing art. The client loads and
+caches images as tiles are painted. Hovering a tile shows the full name and any
+selection status or description.
+
 Search is case-insensitive, trims surrounding whitespace and combines with the
 family filter. Filtering is local and does not send network requests. The search
 field survives list updates so typing does not lose the caret. The open menu
@@ -57,3 +63,46 @@ Re-enabling the preference retains those choices at subsequent round boundaries.
 Lua runtime tests cover filtering in all three themes, retained search controls,
 manual and automatic progression, preference validation and round clearing.
 Real VGUI focus, scrolling and engine weapon delivery still require GMod testing.
+
+## Administering the catalog
+
+A Garry's Mod superadmin can open **Administration → Content → Weapons**. The
+registered list edits the loadout weapons, and the available list adds installed,
+spawnable SWEPs that the gamemode has yet to register. The available list respects
+SWEP spawn restrictions and existing Lua-defined availability. Both tabs show
+the weapon grid. Each tile's tooltip gives the display name and class name so
+similarly named weapons can be distinguished.
+Both lists filter half a second after the last text change and start each new
+search on the first page. You can keep typing while the list updates. Enter and
+the **Search** button submit the current text as soon as the list is ready.
+The player selector has its own catalog limit.
+
+The same form sets the display name, loadout slot, family, damage multiplier
+between 0 and 100, and menu order between -10000 and 10000. Lower orders appear
+first. Renaming a weapon replaces its scripted display name or translation key.
+The class name identifies the underlying SWEP, and scripted projectile bindings
+and callbacks carry forward into the live registration.
+
+Successful saves update the live catalog and damage rules. A slot change clears
+the affected saved choices from their former slot. Current inventories and
+per-life delivery flags follow the usual loadout rules. Refetch the weapon
+selection list to see saved changes in an already open player menu.
+
+Use **Remove weapon** in a registered weapon's form to take it out of the player
+selector. Confirming clears saved choices for that weapon and applies the removal
+across restarts. Players holding it keep it until the usual inventory reset.
+A removed weapon can be added again from **Weapons to add** when available, with
+its previous settings prefilled.
+
+The server loads Lua registrations before applying JSON from
+`garrysmod/data/zombieplague/content/weapons.json`. For edited registrations the
+file records the changed fields, so other fields take their current Lua values
+on each load. Added SWEPs are recorded by class name and become available when
+the corresponding addon is present. The file records removals alongside the
+saved fields for each weapon. The server keeps a backup of the last valid file
+during replacement and rejects stale saves or removals from another admin session.
+
+The weapon catalog depends on the `ContentStore<T>` interface. A future storage
+backend can implement the same load and save operations for the versioned weapon
+document. Additional content editors can use the same storage interface with
+their own validators and data files.

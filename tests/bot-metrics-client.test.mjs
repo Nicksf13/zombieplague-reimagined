@@ -66,6 +66,21 @@ test("admin bot metrics poll once per second, update cards in place, and stop wh
     assert(requests==3 and not activeFrame() and not ZPAdminMenu:GetState().BotMetrics)
 `));
 
+test("basic bot diagnostics show the localized type and route and accept older adaptive rows", () => run(setup + `
+    openBots()
+    local reply=packet(0,1); reply.Rows[1].Kind="unknown"
+    metricsReply(reply); assert(not ZPAdminMenu:GetState().BotMetrics)
+    reply.Rows[1].Kind="basic"; reply.Rows[1].Reason="profile"
+    reply.Rows[1].Decision=nil; reply.Rows[1].Samples=0; reply.Rows[1].LastReward=0
+    metricsReply(reply)
+    local view=activeFrame().children[3].children[4]; local card=view.children[4]
+    assert(#card.children==2 and card.h<692)
+    assert(card.children[1].text:find("Básico",1,true))
+    assert(card.children[2].text:find(language.GetPhrase("zombieplague.botmetricsmesh"),1,true))
+    now=11; ZPAdminMenu:Tick(); metricsReply(packet(0,1))
+    assert(card.removed and ZPAdminMenu:GetState().BotMetrics.Rows[1].Kind=="adaptive")
+`));
+
 test("metrics pagination rejects stale or malformed replies and follows disappearing bots", () => run(setup + `
     openBots(); local first=packet(0,20)
     first.RequestID=first.RequestID+1; metricsReply(first); assert(not ZPAdminMenu:GetState().BotMetrics)

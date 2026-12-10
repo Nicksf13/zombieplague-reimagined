@@ -20,6 +20,8 @@
 /zombieplague/gamemode/cl_admin_menu_hud.lua
 /zombieplague/gamemode/cl_admin_rounds.lua
 /zombieplague/gamemode/cl_admin_rounds_hud.lua
+/zombieplague/gamemode/cl_admin_weapons.lua
+/zombieplague/gamemode/cl_admin_weapons_hud.lua
 /zombieplague/gamemode/cl_bot_boost.lua
 /zombieplague/gamemode/cl_bot_boost_hud.lua
 /zombieplague/gamemode/cl_bot_boost_markers.lua
@@ -92,6 +94,7 @@
 /zombieplague/gamemode/cl_statistics_hud.lua
 /zombieplague/gamemode/cl_theme_hud.lua
 /zombieplague/gamemode/cl_theme_manager.lua
+/zombieplague/gamemode/cl_weapon_grid.lua
 /zombieplague/gamemode/cl_weapon_menu.lua
 /zombieplague/gamemode/cl_weapon_menu_hud.lua
 /zombieplague/gamemode/classes/humans/custom/camouflage.lua
@@ -143,6 +146,7 @@
 /zombieplague/gamemode/mapconfigs/ze_italy_town_v3.lua
 /zombieplague/gamemode/mapconfigs/ze_maps.lua
 /zombieplague/gamemode/sh_admin_config.lua
+/zombieplague/gamemode/sh_admin_weapons.lua
 /zombieplague/gamemode/sh_bank.lua
 /zombieplague/gamemode/sh_bot_boost_protocol.lua
 /zombieplague/gamemode/sh_bot_boost_rules.lua
@@ -169,9 +173,12 @@
 /zombieplague/gamemode/shared.lua
 /zombieplague/gamemode/sv_admin_rounds.lua
 /zombieplague/gamemode/sv_admin_settings.lua
+/zombieplague/gamemode/sv_admin_weapon_catalog.lua
+/zombieplague/gamemode/sv_admin_weapons.lua
 /zombieplague/gamemode/sv_bank.lua
 /zombieplague/gamemode/sv_bot_activity.lua
 /zombieplague/gamemode/sv_bot_ammo_purchase.lua
+/zombieplague/gamemode/sv_bot_basic.lua
 /zombieplague/gamemode/sv_bot_behavior.lua
 /zombieplague/gamemode/sv_bot_boost.lua
 /zombieplague/gamemode/sv_bot_boost_actions.lua
@@ -237,6 +244,7 @@
 /zombieplague/gamemode/sv_bot_traffic.lua
 /zombieplague/gamemode/sv_bot_training.lua
 /zombieplague/gamemode/sv_bot_traversal.lua
+/zombieplague/gamemode/sv_bot_voice_test.lua
 /zombieplague/gamemode/sv_bot_weapon_ammo.lua
 /zombieplague/gamemode/sv_bot_weapons.lua
 /zombieplague/gamemode/sv_bots.lua
@@ -246,6 +254,7 @@
 /zombieplague/gamemode/sv_classmanager.lua
 /zombieplague/gamemode/sv_commands.lua
 /zombieplague/gamemode/sv_config.lua
+/zombieplague/gamemode/sv_content_store.lua
 /zombieplague/gamemode/sv_convar.lua
 /zombieplague/gamemode/sv_dance.lua
 /zombieplague/gamemode/sv_decoy.lua
@@ -260,6 +269,7 @@
 /zombieplague/gamemode/sv_extraitems.lua
 /zombieplague/gamemode/sv_grenade_inventory.lua
 /zombieplague/gamemode/sv_grenade_status.lua
+/zombieplague/gamemode/sv_infection_separation.lua
 /zombieplague/gamemode/sv_infectionmanager.lua
 /zombieplague/gamemode/sv_localization.lua
 /zombieplague/gamemode/sv_map_environment.lua

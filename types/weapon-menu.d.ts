@@ -40,3 +40,10 @@ interface ZPWeaponMenuProtocol {
 }
 declare const ZPWeaponMenuProtocol: ZPWeaponMenuProtocol;
 interface ZPGlobals { ZPWeaponMenuProtocol: ZPWeaponMenuProtocol; }
+type ZPWeaponType = 1 | 2 | 3;
+
+/** @noSelf */
+declare namespace net {
+    function WriteDouble(value: number): void;
+    function ReadDouble(): number;
+}

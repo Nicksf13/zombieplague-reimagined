@@ -1,6 +1,6 @@
 # Adaptive bot foundation
 
-AI bots use individual personalities and learn tactical, shelter and locomotion
+Adaptive bots use individual personalities and learn tactical, shelter and locomotion
 preferences from their own outcomes. They run entirely on the server, with no
 external service, native module, or neural network. Available
 movements, aiming and tactical actions are programmed; separate learners adjust
@@ -20,11 +20,16 @@ match with free player slots. As a superadmin, use:
 /aibot 4
 /aibot 1 cooperative
 zp_addaibot 2 cautious
+/aibot 2 basic
 ```
 
 The console command also accepts the dedicated server console. The count is 1–16
-per invocation, subject to available player slots and a maximum of 64 managed
-identities. Optional profiles: `aggressive`, `cooperative`, `defensive`, `cautious`,
+per invocation, subject to available player slots and a combined limit of 64
+managed bots. In **F4 → Administration → Bots → Add AI bot**, select **Adaptive**
+or **Basic** before adding the desired quantity. The two types can play in the
+same match. Automatic filling and training spawn adaptive bots.
+
+Adaptive profiles are `aggressive`, `cooperative`, `defensive`, `cautious`,
 or `random`. These choose the initial profile preference, which the bot can
 adapt during combat. Automatic assignment reuses a saved preference when available;
 otherwise, it randomly chooses among the least represented profiles. Thus the
@@ -50,9 +55,26 @@ scores. Class stats, damage, health and ammunition obey normal gamemode rules.
 `zp_bot_learning 0` freezes experience updates and disables exploratory choices;
 existing learned values still influence decisions. Both default to 1.
 
+## Basic bot behavior
+
+Basic bots patrol reachable areas on the navmesh. Human bots follow visible
+human-controlled teammates, keep their distance when close, and can continue
+briefly to a teammate's last visible position around a corner. They fire at
+visible enemies and withdraw when their health drops below 35%. Zombie bots
+approach visible opponents, investigate their last sighting, then resume patrol.
+The shared movement and weapon controllers enforce ordinary physics and firing
+rules. Without a loaded navmesh, nearby pursuit and following use local steering
+and patrol is unavailable.
+
+Basic bots use fixed tactical and movement preferences. Recent sightings, patrol
+visits and blocked destinations are temporary state. Persistent tactical,
+locomotion, shelter and boost experience belongs to adaptive bots. The admin
+list shows each basic bot's current route and live telemetry. Adaptive training
+trials track adaptive bots, which can fight either type.
+
 ## What is learned
 
-Each bot has independent tactical experience for each role, stable class ID and
+Each adaptive bot has independent tactical experience for each role, stable class ID and
 special variant (normal, nemesis or survivor), shared across all maps. Outcomes
 learned on one map influence decisions on another. A human class never inherits
 a zombie class's failures. Metrics, navigation passages, movement estimates and

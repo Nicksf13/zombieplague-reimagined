@@ -106,7 +106,15 @@ local panels={}
 surface.SetFont=function() end
 surface.GetTextSize=function(text) return #text*8,16 end
 surface.SetDrawColor=function() end
+surface.SetMaterial=function() end
+surface.SetTexture=function() end
+surface.GetTextureSize=function() return 0,0 end
+surface.DrawTexturedRect=function() end
 surface.DrawLine=function() end
+weapons.Get=function() return nil end
+function Material(path)
+    return {IsError=function() return path~="icon16/gun.png" end,Width=function() return 16 end,Height=function() return 16 end}
+end
 function ScrW() return 1280 end
 function ScrH() return 720 end
 function IsValid(value) return type(value)=="table" and not value.removed end

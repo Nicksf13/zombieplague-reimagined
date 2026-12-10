@@ -6,7 +6,11 @@ const { BotMetricsView } = include("cl_bot_metrics_hud.lua") as typeof import(".
 const { BotPopulationHUD } = include("cl_bot_population_hud.lua") as typeof import("../../bots/client/cl_bot_population_hud");
 const { ServerCvarsHUD } = include("cl_server_cvars_hud.lua") as typeof import("./cl_server_cvars_hud");
 const { AdminRoundsHUD } = include("cl_admin_rounds_hud.lua") as typeof import("./cl_admin_rounds_hud");
+const { AdminWeaponsHUD } = include("cl_admin_weapons_hud.lua") as typeof import("../../weapons/client/cl_admin_weapons_hud");
+const botKindLabel: Record<ZPBotKind, string> = { adaptive: "zombieplague.botmetricsadaptive", basic: "zombieplague.botmetricsbasic" };
+
 export class AdminMenuHUD implements ZPAdminPresentation {
+    private weaponsView: import("../../weapons/client/cl_admin_weapons_hud").AdminWeaponsHUD | undefined;
     private metrics: MetricsViewType | undefined;
     private populationView: PopulationViewType | undefined;
     private cvarsView: CvarsViewType | undefined;
@@ -22,6 +26,7 @@ export class AdminMenuHUD implements ZPAdminPresentation {
     private reload: GLuaPanel | undefined;
     private feedback: GLuaPanel | undefined;
     private botCount: ZPMenuComboBox<number> | undefined;
+    private botKind: ZPMenuComboBox<ZPBotKind> | undefined;
     private recordingStart: GLuaPanel | undefined;
     private recordingStop: GLuaPanel | undefined;
     private recordingSave: GLuaPanel | undefined;
@@ -72,6 +77,8 @@ export class AdminMenuHUD implements ZPAdminPresentation {
             state.Page === "recording" ? "zombieplague.brectitle" :
             state.Page === "settings" ? "zombieplague.adminmapsettings" :
             state.Page === "rounds" ? "zombieplague.adminroundtitle" :
+            state.Page === "content" ? "zombieplague.admincontent" :
+            state.Page === "weapons" ? "zombieplague.adminweapons" :
             state.Page === "cvars" ? ZPServerCvars.Categories[state.Cvars.Category]?.Label ?? "zombieplague.adminmapsettings" :
             state.Page === "population" ? "zombieplague.botfilltitle" :
             state.Page === "botadd" ? "zombieplague.botmetricsadd" :
@@ -79,13 +86,19 @@ export class AdminMenuHUD implements ZPAdminPresentation {
         title.SetPos(24, 16); title.SetFont("Trebuchet24");
         ZPMenuControls.CloseButton(this.Button(frame, "X", width - 62, 22, 38, () => actions.Close(), true), this.palette, this.square);
         const content = vgui.Create("DScrollPanel", frame);
-        content.SetPos(24, 96); content.SetSize(width - 48, height - 210);
+        content.SetPos(24, 96); content.SetSize(width - 48, height - (state.Page === "weapons" ? 160 : 210));
         const rowWidth = width - 68;
         if (state.Page === "admin") {
             this.Button(content, "zombieplague.adminmapsettings", 0, 0, rowWidth, () => actions.Navigate("settings"));
             this.Button(content, "zombieplague.adminbots", 0, 48, rowWidth, () => actions.Navigate("bots"));
             this.Button(content, "zombieplague.adminroundtitle", 0, 96, rowWidth, () => actions.Navigate("rounds"));
+            if (state.CanManageContent) this.Button(content, "zombieplague.admincontent", 0, 144, rowWidth, () => actions.Navigate("content"));
         }
+        else if (state.Page === "content") {
+            this.Button(content, "zombieplague.adminweapons", 0, 0, rowWidth, () => actions.Navigate("weapons"));
+        }
+        else if (state.Page === "weapons") this.weaponsView = new AdminWeaponsHUD(content, rowWidth, this.palette, this.square,
+            actions.WeaponEditor, () => actions.ConfirmWeaponRemoval());
         else if (state.Page === "rounds") {
             ZPMenuControls.ScrollPanel(content, this.palette, this.square);
             this.roundsView = new AdminRoundsHUD(content, rowWidth, this.palette, this.square, actions);
@@ -117,7 +130,7 @@ export class AdminMenuHUD implements ZPAdminPresentation {
         }
         else if (state.Page === "botadd") {
             this.Label(content, "zombieplague.adminbotshelp", 0, rowWidth, 90);
-            const quantity = content.Add("DPanel"); quantity.SetPos(0, 102); quantity.SetSize(rowWidth, 36); quantity.Paint = () => {};
+            const quantity = content.Add("DPanel"); quantity.SetPos(0, 102); quantity.SetSize(rowWidth, 84); quantity.Paint = () => {};
             this.Label(quantity, "zombieplague.botmetricscount", 0, rowWidth - 92, 36);
             const count = vgui.Create<number>("DComboBox", quantity); this.botCount = count;
             ZPMenuControls.ComboBox(count, this.palette, this.square);
@@ -125,9 +138,16 @@ export class AdminMenuHUD implements ZPAdminPresentation {
             for (let value = 1; value <= 16; value++) count.AddChoice(tostring(value), value);
             count.SetValue(tostring(state.BotCount));
             count.OnSelect = (_index, _text, value) => actions.SetBotCount(value);
-            this.addAI = this.Button(content, "zombieplague.botmetricsadd", 0, 150, rowWidth, () => actions.AddBot());
-            this.metrics = new BotMetricsView(content, rowWidth, this.palette, this.square, actions, 246);
-            this.populationButton = this.Button(content, "zombieplague.botfilltitle", 0, 198, rowWidth, () => actions.Navigate("population"));
+            const kindWidth = Math.min(240, Math.floor(rowWidth / 2));
+            this.Label(quantity, "zombieplague.botmetricskind", 48, rowWidth - kindWidth - 12, 36);
+            const kind = vgui.Create<ZPBotKind>("DComboBox", quantity); this.botKind = kind;
+            ZPMenuControls.ComboBox(kind, this.palette, this.square);
+            kind.SetPos(rowWidth - kindWidth, 48); kind.SetSize(kindWidth, 36); kind.SetSortItems(false);
+            for (const value of ["adaptive", "basic"] as const) kind.AddChoice(language.GetPhrase(botKindLabel[value]), value);
+            kind.OnSelect = (_index, _text, value) => actions.SetBotKind(value);
+            this.addAI = this.Button(content, "zombieplague.botmetricsadd", 0, 198, rowWidth, () => actions.AddBot());
+            this.metrics = new BotMetricsView(content, rowWidth, this.palette, this.square, actions, 294);
+            this.populationButton = this.Button(content, "zombieplague.botfilltitle", 0, 246, rowWidth, () => actions.Navigate("population"));
         }
         else if (state.Page === "population") this.populationView = new BotPopulationHUD(content, rowWidth, this.palette, this.square, actions);
         else if (state.Page === "cvars") {
@@ -192,12 +212,18 @@ export class AdminMenuHUD implements ZPAdminPresentation {
         }
         this.botCount?.SetEnabled(state.CanAddBot);
         if (this.botCount && this.botCount.GetText() !== tostring(state.BotCount)) this.botCount.SetValue(tostring(state.BotCount));
+        if (this.botKind) {
+            const kind = language.GetPhrase(botKindLabel[state.BotKind]);
+            this.botKind.SetEnabled(state.CanAddBot);
+            if (this.botKind.GetText() !== kind) this.botKind.SetValue(kind);
+        }
         this.addAI?.SetEnabled(state.CanAddBot);
         this.metrics?.Update(state);
         this.populationButton?.SetEnabled(state.CanAddBot);
         this.populationView?.Update(state);
         this.cvarsView?.Update(state.Cvars);
         this.roundsView?.Update(state.Rounds);
+        this.weaponsView?.Update(state.Weapons);
         this.roundsRefresh?.SetEnabled(!state.Rounds.Pending);
         for (const control of this.controls) {
             control.Panel.SetEnabled(state.Ready && !state.Pending);
@@ -213,6 +239,13 @@ export class AdminMenuHUD implements ZPAdminPresentation {
         this.feedback?.SetText(feedback + (state.ReloadRequired ? "\n" + language.GetPhrase("zombieplague.adminreloadpending") : ""));
     }
     ConfirmReload(action: ZPAction): GLuaPanel {
+        return this.Confirm("zombieplague.adminreload", language.GetPhrase("zombieplague.adminreloadwarning"), "zombieplague.adminconfirm", action);
+    }
+    ConfirmWeaponRemoval(id: string, action: ZPAction): GLuaPanel {
+        const warning = string.format(language.GetPhrase("zombieplague.adminweaponremovewarning"), id);
+        return this.Confirm("zombieplague.adminweaponremove", warning, "zombieplague.adminweaponremove", action);
+    }
+    private Confirm(titleKey: string, warningText: string, confirmKey: string, action: ZPAction): GLuaPanel {
         const dialog = vgui.Create("DFrame");
         const width = Math.min(600, ScrW() - 32), height = Math.min(320, ScrH() - 32);
         dialog.SetTitle(""); dialog.ShowCloseButton(false); dialog.SetDraggable(false);
@@ -221,10 +254,10 @@ export class AdminMenuHUD implements ZPAdminPresentation {
             draw.RoundedBox(this.square ? 0 : 8, 0, 0, w, h, this.palette.Surface);
             draw.RoundedBox(0, 0, 0, w, 3, this.palette.Accent);
         };
-        const title = this.Label(dialog, "zombieplague.adminreload", 0, width - 48, 60);
+        const title = this.Label(dialog, titleKey, 0, width - 48, 60);
         title.SetPos(24, 18); title.SetFont("Trebuchet24");
-        const warning = this.Label(dialog, "zombieplague.adminreloadwarning", 0, width - 48, height - 150);
-        warning.SetPos(24, 82);
+        const warning = this.Label(dialog, "", 0, width - 48, height - 150);
+        warning.SetPos(24, 82); warning.SetText(warningText);
         // Removing the modal releases input. A stale callback cannot confirm twice.
         const dismiss = (): boolean => {
             if (!IsValid(dialog)) return false;
@@ -233,7 +266,7 @@ export class AdminMenuHUD implements ZPAdminPresentation {
         };
         const buttonWidth = (width - 60) / 2;
         this.Button(dialog, "zombieplague.admincancel", 24, height - 56, buttonWidth, () => { dismiss(); });
-        this.Button(dialog, "zombieplague.adminconfirm", 36 + buttonWidth, height - 56, buttonWidth, () => {
+        this.Button(dialog, confirmKey, 36 + buttonWidth, height - 56, buttonWidth, () => {
             if (dismiss()) action();
         });
         dialog.MakePopup(); dialog.DoModal();
@@ -246,9 +279,10 @@ export class AdminMenuHUD implements ZPAdminPresentation {
         this.populationView = undefined; this.populationButton = undefined;
         this.cvarsView = undefined;
         this.roundsView = undefined; this.roundsRefresh = undefined;
+        this.weaponsView = undefined;
         this.frame?.Remove(); this.frame = undefined;
         this.controls = []; this.state = undefined;
-        this.botCount = undefined;
+        this.botCount = undefined; this.botKind = undefined;
         this.save = undefined; this.refresh = undefined; this.reload = undefined; this.feedback = undefined;
     }
 }
