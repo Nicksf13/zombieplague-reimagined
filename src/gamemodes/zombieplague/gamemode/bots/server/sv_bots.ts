@@ -20,6 +20,7 @@ for (const [name, value] of [["sample", 0.5], ["stuck_speed", 5], ["timeout", 30
 ConvarManager.CreateConVar("zp_bot_stats_utc_offset", -180, 8, "History timezone offset in minutes; -180 is Sao Paulo (UTC-03:00)");
 ConvarManager.CreateConVar("zp_bot_stats_days", 90, 8, "Days of descriptive hourly history to keep, capped at 4096 buckets / 8 MiB");
 ConvarManager.CreateConVar("zp_bot_training", 0, 8, "Train AI bots with human spectators and minimal round delays");
+ConvarManager.CreateConVar("zp_bot_fill_target", -1, 0, "Launch occupancy target (-1 uses saved settings, 0 disables filling)");
 ConvarManager.CreateConVar("zp_bot_training_count", 2, 8, "Number of training bots, between 2 and 64, limited by available server slots");
 ConvarManager.CreateConVar("zp_bot_ai_enabled", 1, 8, "Enable decisions for managed AI bots");
 ConvarManager.CreateConVar("zp_bot_contact_radius", 900, 8, "Allied bot sighting report radius in map units (0 disables, maximum 32768)");
@@ -56,6 +57,9 @@ const populationConfig = new BotPopulationConfig();
 const spawner = new BotSpawner(bots, () => populationConfig.Enabled ? 1 : 0);
 export const population = new BotPopulation(bots, populationConfig, spawner);
 const populationService = new BotPopulationService(population);
+hook.Add("InitPostEntity", "ZPBotPopulation", () => {
+    populationConfig.ApplyLaunchTarget(cvars.Number("zp_bot_fill_target", -1));
+});
 const training = new BotTraining(bots, new BotSpawner(bots, () => 0), RoundManager as ZPServerRoundManager);
 hook.Add("InitPostEntity", "ZPBotTraining", () => training.Ready());
 timer.Create("ZPBotTraining", 0.25, 0, () => training.Tick());
@@ -64,7 +68,7 @@ net.Receive("ZPBotPopulationRequest", (length, ply) => populationService.Receive
 hook.Add("PlayerConnect", "ZPBotPopulation", (_name, ip) => { if (ip !== "none") population.Connect(); });
 hook.Add("PlayerDisconnected", "ZPBotPopulation", ply => { populationService.Disconnect(ply); population.Disconnect(ply as ZPServerPlayer); });
 timer.Create("ZPBotPopulation", 0.25, 0, () => population.Tick());
-const boosts = new BotBoostEditorService(bots.Boosts, () => bots.ManagedPlayers());
+const boosts = new BotBoostEditorService(bots.Boosts, () => bots.ManagedPlayers("adaptive"));
 util.AddNetworkString("ZPBotBoostRequest"); util.AddNetworkString("ZPBotBoostReply");
 net.Receive("ZPBotBoostRequest", (length, ply) => boosts.Receive(length, ply));
 hook.Add("PlayerDisconnected", "ZPBotBoostEditor", ply => boosts.Remove(ply as ZPServerPlayer));

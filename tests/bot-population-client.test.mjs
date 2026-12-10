@@ -24,7 +24,7 @@ end
 local function openPopulation()
     ZPAdminMenu:Open(); ZPAdminMenu:Navigate("botadd")
     local list=frame().children[3].children
-    assert(#list==5 and list[5].y==198)
+    assert(#list==5 and list[5].y==246)
     list[5]:DoClick(); assert(ZPAdminMenu:GetState().Page=="population")
     assert(sent[1]=="ZPBotPopulationRequest" and sent[3]==0)
 end

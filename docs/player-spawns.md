@@ -81,5 +81,18 @@ from the local `zp_training_zig_zag.bsp` entity lump and simulates final engine
 positions that disagree with the selected points. It verifies overlap repair,
 capacity exhaustion, stale checks, and that normal movement remains untouched.
 
-API references: [PlayerSelectSpawn](https://wiki.facepunch.com/gmod/GM:PlayerSelectSpawn)
-and the [base selector](https://github.com/Facepunch/garrysmod/blob/master/garrysmod/gamemodes/base/gamemode/player.lua).
+The spawn selection uses `PlayerSelectSpawn` and the stock map spawn families.
+[PlayerSelectSpawn](https://wiki.facepunch.com/gmod/GM:PlayerSelectSpawn)
+[Base selector](https://github.com/Facepunch/garrysmod/blob/master/garrysmod/gamemodes/base/gamemode/player.lua)
+
+## In-place infections
+
+Combat infection changes the player's class in place, which can resize their
+collision bounds. The server checks the new zombie's bounds against the
+infector's on the next tick. When the boxes overlap, it tries horizontal moves
+that clear the infector, starting with the shortest. A hull trace checks the
+entire path, and a grounded player needs walkable support at the destination.
+The correction moves the infected player at most 64 map units. Spawn, death,
+cure, disconnect, and map cleanup cancel pending checks.
+[Collision bounds](https://wiki.facepunch.com/gmod/Entity:WorldSpaceAABB)
+[Hull trace](https://wiki.facepunch.com/gmod/util.TraceHull)

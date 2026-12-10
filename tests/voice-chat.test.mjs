@@ -98,3 +98,57 @@ test("invalid players are rejected and externally configured radii stay bounded 
         talker.pos=position(1001); hears(false,true)
     end
 `));
+
+const botSetup = setup + `
+local beeps, listeners, bots = {}, {listener}, {}
+local rejected
+player={GetHumans=function() return listeners end,GetBots=function() return bots end}
+CHAN_AUTO=0
+function RecipientFilter()
+    return {AddPlayers=function(self,players) self.players=players end}
+end
+hook.Run=function(name,hearer,speaker)
+    assert(name=="PlayerCanHearPlayersVoice")
+    if hearer==rejected then return false end
+    return GM:PlayerCanHearPlayersVoice(hearer,speaker)
+end
+local function botAt(x)
+    local bot=playerAt(x)
+    function bot:EmitSound(sound,level,pitch,volume,channel,flags,dsp,filter)
+        assert(sound=="buttons/blip1.wav" and level>0 and filter and channel==CHAN_AUTO)
+        beeps[#beeps+1]={bot=self,listeners=filter.players}
+    end
+    return bot
+end
+include("sv_bot_voice_test.lua")
+local function pulse() assert(timers.ZPBotVoiceTest[1]==3); timers.ZPBotVoiceTest[2]() end
+`;
+
+test("bot voice test is opt-in and plays one living bot per interval", () => run(botSetup + `
+    local dead, first, second=botAt(10),botAt(20),botAt(30)
+    dead.alive=false; bots={dead,first,second}
+    pulse(); assert(#beeps==0)
+    values.zp_voice_bot_test=true; listeners={}
+    pulse(); assert(#beeps==0)
+    listeners={listener}
+    pulse(); assert(#beeps==1 and beeps[1].bot==first)
+    first.alive=false
+    pulse(); assert(#beeps==2 and beeps[2].bot==second)
+    values.zp_voice_local=false
+    pulse(); assert(#beeps==2)
+    values.zp_voice_local=true; values.zp_voice_bot_test=false
+    pulse(); assert(#beeps==2)
+`));
+
+test("bot beeps use live proximity voice eligibility and honor addon voice restrictions", () => run(botSetup + `
+    local far, enemy, blocked=playerAt(201),playerAt(110),playerAt(105)
+    enemy.team=TEAM_ZOMBIES; rejected=blocked
+    bots={botAt(100)}; listeners={listener,far,enemy,blocked}
+    values.zp_voice_bot_test=true; values.zp_voice_radius=100; values.zp_voice_all=false
+    pulse(); assert(#beeps==1 and #beeps[1].listeners==1 and beeps[1].listeners[1]==listener)
+    values.zp_voice_radius=99
+    pulse(); assert(#beeps==1)
+    values.zp_voice_radius=101; values.zp_voice_all=true
+    pulse(); assert(#beeps==2 and #beeps[2].listeners==3)
+    assert(beeps[2].listeners[1]==listener and beeps[2].listeners[2]==far and beeps[2].listeners[3]==enemy)
+`));

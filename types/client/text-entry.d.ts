@@ -6,6 +6,7 @@ interface ZPTextEntry extends GLuaPanel {
     HasFocus(this: ZPTextEntry): boolean;
     DrawTextEntryText(this: ZPTextEntry, text: GLuaColor, highlight: GLuaColor, cursor: GLuaColor): void;
     OnChange?: (this: ZPTextEntry) => void;
+    OnEnter?: (this: ZPTextEntry) => void;
 }
 /** @noSelf */
 declare namespace vgui {

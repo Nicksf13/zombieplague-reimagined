@@ -47,7 +47,11 @@ test("search and family filters combine locally and preserve the text field in e
         assert(#combo.choices==3 and combo.choices[1][2]=="all")
         local function cards()
             local content=frame.children[#frame.children]
-            for _,panel in ipairs(content.children) do if panel.kind=="DScrollPanel" then return panel.children end end
+            local results={}
+            for _,panel in ipairs(content.children) do if panel.kind=="DScrollPanel" then
+                for _,child in ipairs(panel.children) do if child.kind~="DVScrollBar" then results[#results+1]=child end end
+            end end
+            return results
         end
         local before=requests
         search:SetText("  tEsT "); search:OnChange()
@@ -85,6 +89,75 @@ test("remember choice waits for acknowledgment and rejects malformed preference 
     assert(ZPWeaponMenu:GetState().Category=="primary")
     ZPWeaponMenu:SetRemember(true); reply(3,"rate_limited")
     assert(ZPWeaponMenu:GetState().Snapshot.Remember==false and checkbox.checked==false)
+`));
+
+test("weapon tiles fit a compact menu, draw stock and addon icons, and keep the selection action", () => run(clientSetup + panelsSetup + `
+    function ScrW() return 640 end
+    function ScrH() return 480 end
+    local art={ ["entities/weapon_ar2.png"]={128,64}, ["addon/rifle.png"]={64,64}, ["icon16/gun.png"]={16,16} }
+    local loads={}
+    function Material(path)
+        loads[path]=(loads[path] or 0)+1
+        local size=art[path]
+        return {Path=path,IsError=function() return not size end,Width=function() return size[1] end,Height=function() return size[2] end}
+    end
+    weapons.Get=function(id)
+        if id=="test_override" then return {IconOverride="addon/rifle.png",WepSelectIcon=5} end
+        if id=="test_texture" then return {WepSelectIcon=6} end
+    end
+    surface.GetTextureSize=function(id) assert(id==6); return 128,32 end
+    local icon,rect,caption,border,opacity
+    surface.SetMaterial=function(mat) icon=mat.Path end
+    surface.SetTexture=function(id) icon=id end
+    surface.SetDrawColor=function(_,_,_,a) opacity=a end
+    surface.DrawTexturedRect=function(x,y,w,h) rect={x=x,y=y,w=w,h=h} end
+    draw.DrawText=function(text,font,x,y,color) caption={Text=text,X=x,Color=color} end
+    draw.RoundedBox=function(radius,x,y,w,h,color) if x==0 and y==0 then border=color end end
+
+    include("cl_theme_hud.lua"); include("cl_weapon_menu_hud.lua")
+    local longName="A weapon with a display name much wider than a tile in the catalog"
+    snapshot.Entries={
+        {ID="weapon_ar2",Name="Pulse Rifle",Kind="primary",Order=100},
+        {ID="test_override",Name="Custom Icon",Kind="primary",Order=101},
+        {ID="test_texture",Name="Selection Texture",Kind="primary",Order=102},
+        {ID="test_missing",Name=longName,Kind="primary",Order=103},
+    }
+    snapshot.Selected.primary="weapon_ar2"
+    ZPWeaponMenu:Open(); reply(1)
+    local function grid()
+        local frame=panels[1]; local content=frame.children[#frame.children]
+        for _,scroll in ipairs(content.children) do
+            if scroll.kind=="DScrollPanel" then
+                local items={}
+                for _,child in ipairs(scroll.children) do if child.kind=="DButton" then items[#items+1]=child end end
+                return items,scroll
+            end
+        end
+    end
+    local function paint(tile,expected)
+        tile:Paint(tile.w,tile.h)
+        assert(icon==expected and rect.w>0 and rect.h>0 and rect.x>=0 and rect.y>=0)
+        assert(rect.x+rect.w<=tile.w and rect.y+rect.h<=tile.h-19)
+        assert(caption.X>=0 and caption.X+surface.GetTextSize(caption.Text)<=tile.w)
+    end
+    local tiles,scroll=grid()
+    assert(#tiles==4 and tiles[2].x>tiles[1].x and tiles[3].y>tiles[1].y and tiles[1].h<=scroll.h)
+    assert(next(loads)==nil)
+    paint(tiles[1],"entities/weapon_ar2.png"); assert(math.abs(rect.w/rect.h-2)<0.01 and opacity==255)
+    assert(border==ZPThemes:GetTheme().Palette.Accent and caption.Text=="Pulse Rifle")
+    paint(tiles[2],"addon/rifle.png"); assert(not loads["entities/test_override.png"])
+    paint(tiles[3],6); assert(math.abs(rect.w/rect.h-4)<0.01)
+    paint(tiles[4],"icon16/gun.png"); assert(tiles[4].tooltip==longName and caption.Text~=longName)
+
+    ZPWeaponMenu:SetSearch("pulse")
+    local filtered=grid()
+    assert(#filtered==1 and requests==1)
+    paint(filtered[1],"entities/weapon_ar2.png"); assert(loads["entities/weapon_ar2.png"]==1)
+    filtered[1]:DoClick()
+    assert(sent[1]=="ZPWeaponMenuSelect" and sent[2].ID=="weapon_ar2")
+    local pending=grid()
+    assert(not pending[1]:IsEnabled()); paint(pending[1],"entities/weapon_ar2.png")
+    assert(opacity<255 and caption.Color==ZPThemes:GetTheme().Palette.Muted)
 `));
 
 test("spawn selection advances only on server confirmation and closes after the missing choices", () => run(clientSetup + `
@@ -212,8 +285,12 @@ test("built-in themed menus paint, switch, dispatch selections and clean their p
     local content=firstFrame.children[#firstFrame.children]
     local scroll
     for _,panel in ipairs(content.children) do if panel.kind=="DScrollPanel" then scroll=panel end end
-    assert(scroll and #scroll.children==1)
-    scroll.children[1]:DoClick()
+    local tile
+    for _,child in ipairs(scroll.children) do if child.kind=="DButton" then
+        assert(not tile); tile=child
+    end end
+    assert(tile and tile.tooltip=="AR2")
+    tile:DoClick()
     assert(sent[1]=="ZPWeaponMenuSelect" and sent[2].ID=="weapon_ar2")
     local count=requests
     consoleCommands.zp_weapon_hud_hl2()

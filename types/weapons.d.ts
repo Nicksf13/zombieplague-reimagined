@@ -6,6 +6,7 @@ interface ZPServerWeaponManager {
     MeleeWeapons: ZPWeaponRegistry;
     WeaponsMultiplier: Record<string, number>;
     ServerWeapons: string[];
+    HasWeaponDefinition(this: ZPServerWeaponManager, id: string): boolean;
     IsChosenWeapon(this: ZPServerWeaponManager, id: string): boolean;
     IsValidWeaponType(this: ZPServerWeaponManager, kind: number): kind is ZPWeaponType;
     CreateNewWeapon(this: ZPServerWeaponManager): ZPWeaponDefinition;
@@ -47,7 +48,10 @@ declare const NATIVE_WEAPONS: string[];
 /** @noSelf */
 declare namespace resource { function AddFile(path: string): void; }
 /** @noSelf */
-declare namespace weapons { function GetList(): { ClassName: string }[]; }
+declare namespace weapons {
+    function GetList(): { ClassName: string }[];
+    function Get(id: string): { PrintName?: string; Spawnable?: boolean; AdminOnly?: boolean } | undefined;
+}
 /** @noSelf */
 declare namespace net {
     function ReadBool(): boolean;

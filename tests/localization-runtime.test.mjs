@@ -15,15 +15,37 @@ test("elemental grenade names and throwing instructions are translated in every 
     assert.equal(books["pt-BR"]["zombieplague.extraitemflaregrenadename"], "Granada de luz");
 });
 
-test("proximity voice controls and cross-team label are translated in all catalogs", () => {
-    for (const locale of locales) for (const suffix of ["scvoicelocal", "scvoiceradius", "cvarvoiceall"]) {
+test("proximity voice and bot test controls are translated in all catalogs", () => {
+    const suffixes = ["scvoicelocal", "scvoiceradius", "cvarvoiceall", "scvoicelocalhelp", "scvoiceradiushelp",
+        "scbotvoicetest", "scbotvoicetesthelp", "sccvarhelp"];
+    for (const locale of locales) for (const suffix of suffixes) {
         const key = "zombieplague." + suffix;
         const phrase = books[locale][key];
         assert(phrase?.trim(), `${locale}: ${key}`);
-        assert.deepEqual(phrase.match(/%[sdif]/g) ?? [], [], `${locale}: ${key}`);
-        if (locale !== "en" && locale !== "en-PT") assert.notEqual(phrase, books.en[key]);
+        assert.deepEqual(phrase.match(/%[sdif]/g) ?? [], suffix === "sccvarhelp" ? ["%s", "%s"] : [], `${locale}: ${key}`);
+        if (locale !== "en" && locale !== "en-PT" && suffix !== "sccvarhelp") assert.notEqual(phrase, books.en[key]);
     }
 });
+
+test("the cvars command prints localized proximity voice instructions with their console names", () => run(nativeLanguage + `
+    selectedLocale="pt-BR"
+    include("sh_admin_config.lua"); include("sh_server_cvars.lua"); include("cl_data.lua")
+    local lines={}
+    function CreateConVar() end
+    function SendColorMessage() end
+    function SendConsoleMessage(_,text)
+        lines[#lines+1]=type(text)=="string" and text or ZPClientData.LocalizedText(text)
+    end
+    include("sv_convar.lua")
+    local fields={zp_voice_local="scvoicelocalhelp",zp_voice_radius="scvoiceradiushelp",zp_voice_bot_test="scbotvoicetesthelp"}
+    for name in pairs(fields) do ConvarManager:CreateConVar(name,0,0,"Engine help") end
+    commands.cvars({}, {})
+    local output=table.concat(lines,"\\n")
+    for name,suffix in pairs(fields) do
+        local help=language.GetPhrase("zombieplague."..suffix)
+        assert(output:find(name.." - "..help,1,true),name)
+    end
+`));
 
 test("scoreboard round result labels are translated in all catalogs without format parameters", () => {
     for (const locale of locales) for (const suffix of ["humanwins", "zombiewins", "draws"]) {
@@ -173,15 +195,32 @@ test("AI progress history, comparisons and all event labels resolve in every cat
     }
 });
 
-test("adaptive bot commands and navigation notices resolve in every native catalog", () => {
-    for (const locale of locales)
-        for (const key of ["aibotusage", "aibotcreated", "aibotnavmissing"])
-            assert(books[locale]["zombieplague." + key]?.trim(), `${locale}: ${key}`);
+test("bot types, command feedback and navigation notices resolve in every native catalog", () => {
+    for (const locale of locales) {
+        const catalog = books[locale];
+        assert(catalog["zombieplague.aibotusage"]?.includes("|random|basic]"), `${locale}: basic command option`);
+        for (const key of ["aibotcreated", "aibotbasiccreated", "aibotnavmissing", "botmetricskind", "botmetricsadaptive", "botmetricsbasic"]) {
+            const phrase = catalog["zombieplague." + key];
+            assert(phrase?.trim(), `${locale}: ${key}`);
+            assert.deepEqual(phrase.match(/%[sdif]/g) ?? [], key.endsWith("created") ? ["%d"] : [], `${locale}: ${key}`);
+            if (locale !== "en" && (key === "aibotbasiccreated" || key === "botmetricsbasic"))
+                assert.notEqual(phrase, books.en["zombieplague." + key], `${locale}: ${key}`);
+        }
+    }
 });
 
 test("automatic bot filling labels resolve in every native catalog", () => {
     for (const locale of locales) for (const key of ["title", "help", "enabled", "target", "maximum", "status"])
         assert(books[locale]["zombieplague.botfill" + key]?.trim(), `${locale}: missing botfill${key}`);
+});
+
+test("the launch menu uses a single numeric occupancy setting", () => {
+    const settings = readFileSync(new URL("../gamemodes/zombieplague/zombieplague.txt", import.meta.url), "utf8");
+    assert(!settings.includes('"zp_bot_fill_on_launch"'));
+    const target = [...settings.matchAll(/\b\d+\s*\{([^{}]*)\}/g)].find(match => match[1].includes('"zp_bot_fill_target"'))?.[1];
+    assert.match(target ?? "", /"type"\s+"Numeric"/);
+    assert.match(target, /"default"\s+"0"/);
+    assert.match(target, /"text"\s+"#zombieplague\.botfilltarget"/);
 });
 
 test("cooperative boost editing and outcome labels resolve in every catalog", () => {
@@ -266,10 +305,24 @@ test("admin navigation, environment labels, and restart confirmation resolve in 
         for (const key of keys) assert(books[locale][key]?.trim(), `${locale}: missing admin label ${key}`);
 });
 
+test("weapon editor labels, validation messages and page numbers resolve in every catalog", () => {
+    const sources = ["cl_admin_weapons", "cl_admin_weapons_hud"].map(name => readFileSync(new URL(
+        `../src/gamemodes/zombieplague/gamemode/weapons/client/${name}.ts`, import.meta.url), "utf8")).join("\n");
+    const keys = [...new Set([...sources.matchAll(/"(zombieplague\.adminweapon[a-z]+)"/g)].map(match => match[1]))];
+    keys.push("zombieplague.adminweaponremovewarning");
+    assert(keys.includes("zombieplague.adminweaponconflict"));
+    for (const locale of locales) for (const key of keys) {
+        const label = books[locale][key];
+        assert(label?.trim(), `${locale}: ${key}`);
+        assert.deepEqual(label.match(/%[sdif]/g) ?? [], key.endsWith("page") ? ["%d"] :
+            key.endsWith("removewarning") ? ["%s"] : []);
+    }
+});
+
 test("main menu convar labels resolve in every native catalog", () => {
     const settings = readFileSync(new URL("../gamemodes/zombieplague/zombieplague.txt", import.meta.url), "utf8");
     const keys = [...settings.matchAll(/"text"\s+"#([^"]+)"/g)].map(match => match[1]);
-    assert.equal(keys.length, 20);
+    assert.equal(keys.length, 21);
     for (const locale of locales) {
         for (const key of keys) assert(books[locale][key]?.trim(), `${locale}: missing menu label ${key}`);
     }

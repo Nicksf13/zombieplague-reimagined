@@ -1,5 +1,3 @@
-type ZPWeaponType = 1 | 2 | 3;
-
 interface GLuaWeapon {
     GetMaxClip1(this: GLuaWeapon): number;
     GetMaxClip2(this: GLuaWeapon): number;

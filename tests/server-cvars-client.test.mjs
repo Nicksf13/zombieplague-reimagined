@@ -80,18 +80,25 @@ test("radar activation exposes all three modes through themed native controls", 
 test("proximity voice settings use themed native inputs in every standard theme", () => run(setup + `
     for _,theme in ipairs({"classic","hl2","cs16"}) do
         ZPThemes:UseTheme(theme); now=now+1; open("communication"); replyCvars()
-        local radius
+        local radius, testToggle
         for _,input in ipairs(live("DTextEntry")) do if input:GetValue()=="1000" then radius=input end end
+        for _,button in ipairs(live("DButton")) do if button.tooltip=="zombieplague.scbotvoicetesthelp" then testToggle=button end end
         assert(radius and radius.Paint and radius.placeholder=="1000")
+        assert(radius.tooltip=="zombieplague.scvoiceradiushelp")
+        assert(testToggle and testToggle.Paint and testToggle:IsEnabled())
         radius:Paint(radius.w,radius.h)
         assert(radius.entryColors[1]==ZPThemes:GetTheme().Palette.Text)
         local localIndex=field("communication","zp_voice_local")
         ZPAdminMenu:SetCvar(localIndex,"0")
         radius:SetText("1500"); radius:OnChange()
+        testToggle:DoClick()
         local state=ZPAdminMenu:GetState().Cvars
         assert(state.Dirty and state.Values[localIndex+1]=="0")
         assert(state.Values[field("communication","zp_voice_radius")+1]=="1500")
+        local testIndex=field("communication","zp_voice_bot_test")
+        assert(state.Values[testIndex+1]=="1")
         paintAll()
+        ZPAdminMenu:SetCvar(testIndex,"0")
         ZPAdminMenu:SetCvar(localIndex,"1"); radius:SetText("1000"); radius:OnChange()
         ZPAdminMenu:Close()
     end

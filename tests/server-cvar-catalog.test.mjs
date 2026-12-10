@@ -9,12 +9,12 @@ const inventory = await serverCvarInventory();
 const luaString = value => JSON.stringify(value.replaceAll("\\", "/"));
 
 test("server settings cover every actual server cvar and preserve its registered default", () => {
-    assert.equal(inventory.length, 120);
-    assert.equal(inventory.filter(row => row.Managed).length, 113);
+    assert.equal(inventory.length, 122);
+    assert.equal(inventory.filter(row => row.Managed).length, 115);
     const expected = inventory.map(row => `[${luaString(row.Name)}]=${luaString(row.Default)}`).join(",");
     run(setup + `
         local expected={${expected}}; local seen,categories={},{}
-        assert(#ZPServerCvars.Categories==14 and #ZPServerCvars.Entries==120)
+        assert(#ZPServerCvars.Categories==14 and #ZPServerCvars.Entries==122)
         for _,category in ipairs(ZPServerCvars.Categories) do
             assert(not categories[category.ID] and #ZPServerCvars.ForCategory(category.ID)>0)
             categories[category.ID]=true
@@ -42,6 +42,7 @@ test("typed cvar validation rejects commands, non-finite values and invalid mode
     accepts("zp_breath_recover"," .25 ","0.25")
     accepts("zp_min_players","2.5",nil); accepts("zp_min_players","0",nil)
     accepts("zp_voice_local","1","1"); accepts("zp_voice_local","2",nil)
+    accepts("zp_voice_bot_test","0","0"); accepts("zp_voice_bot_test","1","1"); accepts("zp_voice_bot_test","2",nil)
     accepts("zp_voice_radius","64","64"); accepts("zp_voice_radius","32768","32768")
     for _,value in ipairs({"0","63","32769","1000.5","nan","inf"}) do accepts("zp_voice_radius",value,nil) end
     accepts("zp_first_zombie_reward_mode","3",nil); accepts("zp_first_zombie_reward_mode","2","2")
@@ -58,7 +59,7 @@ test("typed cvar validation rejects commands, non-finite values and invalid mode
 `));
 
 test("only audited startup consumers require map reload and dead settings do not suggest it", () => run(setup + `
-    local reload={zp_map_mute_ambient=true,zp_min_players=true}
+    local reload={zp_map_mute_ambient=true,zp_min_players=true,zp_bot_fill_target=true}
     local unused={zp_breath_drain=true,zp_infection_bomb_radius=true,zp_ap_total=true,zp_ap_kill_human=true,zp_givetake_ammopacks_allowed=true}
     for _,entry in ipairs(ZPServerCvars.Entries) do
         assert((entry.Apply=="map")==not not reload[entry.Name],entry.Name)

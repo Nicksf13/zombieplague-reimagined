@@ -8,8 +8,12 @@ function listConvars(this: void, ply: ZPServerPlayer, convars: Record<string, st
     }
     sorted.sort((a, b) => a.Name < b.Name ? -1 : a.Name > b.Name ? 1 : 0);
     SendConsoleMessage(ply, "Convars server list:");
-    for (const item of sorted)
-        SendConsoleMessage(ply, item.Name + " - " + item.Description);
+    for (const item of sorted) {
+        const help = ZPServerCvars?.Entries.find(entry => entry.Name === item.Name)?.Help;
+        SendConsoleMessage(ply, help
+            ? { Phrase: "zombieplague.sccvarhelp", Arguments: [item.Name, { Phrase: help }] }
+            : item.Name + " - " + item.Description);
+    }
     SendColorMessage(ply, "ConVars has been printed on the console", Color(255, 255, 0));
 }
 export class ConvarManager implements ZPConvarManager {

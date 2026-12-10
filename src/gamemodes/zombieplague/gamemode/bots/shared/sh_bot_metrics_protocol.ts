@@ -69,7 +69,8 @@ _G.ZPBotMetricsProtocol = {
         for (let index = 1; index <= Object.keys(entries).length; index++) {
             const row = record(entries[index]), context = scope(row?.Scope), stats = totals(row?.Totals);
             if (!row || !context || !stats || !integer(row.ID, 64) || row.ID < 1 || seen[row.ID] || !integer(row.EntityID, 8191) ||
-                !text(row.Name) || !["aggressive", "cooperative", "defensive", "cautious"].some(item => item === row.Profile) ||
+                !text(row.Name) || (row.Kind !== undefined && row.Kind !== "adaptive" && row.Kind !== "basic") ||
+                !["aggressive", "cooperative", "defensive", "cautious"].some(item => item === row.Profile) ||
                 !actions.some(item => item === row.Action) || !["profile", "learned", "explore", "search"].some(item => item === row.Reason) ||
                 !["mesh", "local", "none"].some(item => item === row.Route) || !number(row.Remaining) || typeof row.Goal !== "string" || row.Goal.length > 96 ||
                 !integer(row.Replans, 2147483647) || !number(row.Breath) || !number(row.MaxBreath) || !integer(row.Samples, 960000) || !number(row.LastReward, -2, 2) ||
@@ -78,7 +79,7 @@ _G.ZPBotMetricsProtocol = {
             seen[row.ID] = true;
             const detail = row.Decision === undefined ? undefined : decision(row.Decision);
             if (row.Decision !== undefined && !detail) return;
-            const diagnostic: ZPBotDiagnostic = { ID: row.ID, EntityID: row.EntityID, Name: row.Name, Scope: context, Totals: stats,
+            const diagnostic: ZPBotDiagnostic = { ID: row.ID, Kind: row.Kind ?? "adaptive", EntityID: row.EntityID, Name: row.Name, Scope: context, Totals: stats,
                 Profile: row.Profile as ZPBotProfile, Action: row.Action as ZPBotAction, Reason: row.Reason as ZPBotReason,
                 Route: row.Route as ZPBotRoute, Remaining: row.Remaining, Goal: row.Goal, Replans: row.Replans,
                 Breath: row.Breath, MaxBreath: row.MaxBreath, Samples: row.Samples, LastReward: row.LastReward,

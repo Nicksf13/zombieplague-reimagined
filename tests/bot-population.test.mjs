@@ -34,6 +34,31 @@ local function fill(target)
 end
 `;
 
+test("zero launch occupancy disables filling and preserves saved settings", () => run(setup + `
+    assert(population.Config:Apply(true,8))
+    local saved=files[path]
+    hook.Run("InitPostEntity")
+    assert(population:Snapshot().Enabled and population:Snapshot().Target==8)
+    values.zp_bot_fill_target=0
+    hook.Run("InitPostEntity")
+    tick(10)
+    assert(not population:Snapshot().Enabled and #players==0 and files[path]==saved)
+    assert(population.Config:Apply(true,8))
+    tick(10); assert(#player.GetBots()==8)
+`));
+
+test("launch occupancy honors a chosen target and caps it at one free slot", () => run(setup + `
+    values.zp_bot_fill_target=8
+    hook.Run("InitPostEntity")
+    tick(10); assert(#player.GetBots()==8)
+    newPlayer(TEAM_HUMANS,0,false)
+    tick(10); assert(#player.GetBots()==7)
+    values.zp_bot_fill_target=64
+    hook.Run("InitPostEntity")
+    tick(10)
+    assert(#player.GetBots()==14 and population:Snapshot().Free==1)
+`));
+
 test("automatic filling reserves one slot, replaces bots for connecting humans, and refills departures", () => run(setup + `
     fill(); assert(#players==31 and #player.GetBots()==31 and #kicks==0)
     assert(population:Snapshot().Free==1 and population:Snapshot().Limit==31)

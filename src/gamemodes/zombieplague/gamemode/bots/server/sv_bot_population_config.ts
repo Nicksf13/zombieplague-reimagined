@@ -16,6 +16,15 @@ export class BotPopulationConfig implements PopulationConfigContract {
         }
         this.Enabled = data.Enabled; this.Target = data.Target; this.previous = raw;
     }
+    ApplyLaunchTarget(requested: number): void {
+        if (!Number.isFinite(requested) || requested < 0) return;
+        const target = Math.min(64, Math.floor(requested));
+        const enabled = target > 0;
+        if (this.Enabled === enabled && this.Target === target) return;
+        this.Enabled = enabled;
+        this.Target = target;
+        this.Revision++;
+    }
     Apply(enabled: boolean, target: number): boolean {
         if (!this.writable || typeof enabled !== "boolean" || typeof target !== "number" || !(target >= 0 && target <= 64) || target % 1 !== 0) return false;
         let verified = false;

@@ -80,8 +80,8 @@ declare function print(this: void, ...values: unknown[]): void;
 declare function SysTime(this: void): number;
 declare function tonumber(this: void, value: string): number | undefined;
 declare function tostring(this: void, value: unknown): string;
-declare function pcall<A extends unknown[]>(this: void, action: (this: void, ...args: A) => void,
-    ...args: A): LuaMultiReturn<[boolean, unknown]>;
+declare function pcall<A extends unknown[], T>(this: void, action: (this: void, ...args: A) => T,
+    ...args: A): LuaMultiReturn<[true, T] | [false, unknown]>;
 declare function BroadcastMessage(this: void, text: ZPMessageText): void;
 declare function BroadcastColorMessage(this: void, text: ZPMessageText, color: GLuaColor, exclude?: ZPPlayer[]): void;
 declare function BroadcastSound(this: void, path: string, exclude?: ZPPlayer[]): void;
@@ -98,7 +98,9 @@ declare namespace file {
     function Exists(path: string, realm: "DATA"): boolean;
     function CreateDir(path: string): void;
     function Read(path: string, realm: "DATA"): string | undefined;
-    function Write(path: string, value: string): void;
+    function Write(path: string, value: string): boolean;
+    function Delete(path: string): void;
+    function Rename(original: string, target: string): boolean;
 }
 /** @noSelf */
 declare namespace timer {

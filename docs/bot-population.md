@@ -4,7 +4,12 @@ Superadmins can configure **F4 → Administration → Bots → Add AI bots → A
 Enable filling, select the desired occupancy, and save. Occupancy counts real
 players and bots together; it is not a fixed number of bots. The default choice,
 **Maximum supported**, follows the server slot count while reserving one slot.
-Filling is disabled until explicitly enabled and saved.
+The **Desired occupancy** field in Garry's Mod's game launch menu
+(`zp_bot_fill_target`) defaults to 0, which disables filling. Enter a positive
+number for the desired total of players and bots. The server caps the target at
+its slot count minus one. This choice applies in memory at map initialization.
+The server ConVar defaults to -1 so a dedicated server can use its saved
+population settings. Use the F4 menu to change and save settings during play.
 
 On a 32-slot server with an occupancy target of 31:
 

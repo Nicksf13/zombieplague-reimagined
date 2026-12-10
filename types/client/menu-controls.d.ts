@@ -37,6 +37,7 @@ interface ZPMenuControls {
 }
 interface ZPMenuScrollBar extends GLuaPanel {
     SetWide(this: ZPMenuScrollBar, width: number): void;
+    SetScroll(this: ZPMenuScrollBar, offset: number): void;
     btnGrip: GLuaPanel; btnUp: GLuaPanel; btnDown: GLuaPanel;
 }
 interface ZPMenuScrollPanel extends GLuaPanel { GetVBar(this: ZPMenuScrollPanel): ZPMenuScrollBar; }

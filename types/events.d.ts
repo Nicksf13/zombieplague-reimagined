@@ -71,6 +71,8 @@ interface ZPGlobals {
 }
 /** @noSelf */
 declare namespace hook {
+    function Run(name: "PlayerCanHearPlayersVoice", listener: ZPServerPlayer, talker: ZPServerPlayer):
+        LuaMultiReturn<[boolean | undefined, boolean | undefined]>;
     function Add(name: "ZPDamageAttackerIsPlayer", id: string, action: (this: void, attacker: ZPServerPlayer, target: GLuaEntity, damage: GLuaDamageInfo) => void): void;
     function Add(name: "ZPZombieTakeDamage", id: string, action: (this: void, target: ZPServerPlayer, damage: GLuaDamageInfo) => void): void;
     function Add(name: "ZPZombieInflictedDamageOnPlayer" | "ZPHumanInflictedDamageOnPlayer", id: string, action: (this: void, attacker: ZPServerPlayer, target: ZPServerPlayer, damage: GLuaDamageInfo) => void): void;

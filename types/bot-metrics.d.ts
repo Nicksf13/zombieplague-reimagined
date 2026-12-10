@@ -1,4 +1,5 @@
 type ZPBotProfile = "aggressive" | "cooperative" | "defensive" | "cautious";
+type ZPBotKind = "adaptive" | "basic";
 type ZPBotRole = "human" | "zombie";
 type ZPBotAction = "attack" | "defend" | "retreat" | "group";
 type ZPBotReason = "profile" | "learned" | "explore" | "search";
@@ -19,6 +20,7 @@ interface ZPBotDecision {
     Held: boolean; Age: number; Scores: Record<ZPBotAction, ZPBotScore>;
 }
 interface ZPBotDiagnostic {
+    Kind: ZPBotKind;
     ID: number; EntityID: number; Name: string; Profile: ZPBotProfile; Scope: ZPBotScope;
     Action: ZPBotAction; Reason: ZPBotReason; Alive: boolean; Active: boolean;
     Route: ZPBotRoute; Remaining: number; Goal: string; Replans: number; Blocked: boolean;
